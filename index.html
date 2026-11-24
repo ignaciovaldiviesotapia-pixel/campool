@@ -3763,7 +3763,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const day=()=>DAYS[S.day];
 /* Modo real: se activa solo si config.js trae los datos del proyecto de Supabase. Sin eso, la página es la demo. */
 const CFG=window.CAMPOOL_CONFIG||{};
-const REAL=!!(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase&&window.supabase.createClient);
+/* ?demo en la dirección fuerza la demo con gente ficticia aunque el modo real esté configurado */
+const DEMO_FORCED=/[?&]demo\b/.test(location.search);
+const REAL=!DEMO_FORCED&&!!(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase&&window.supabase.createClient);
 let sb=null, USER=null;
 const RT={trips:[],seeks:[],reqs:[],profiles:{},taken:{},code:null,seen:null,lives:[],stars:{},rated:{},notices:[],noticeSeen:null,reports:[],stats:null,unread:{}};
 const PREFS={musica:'Con música',silencio:'Viaje tranquilo',mascotas:'Acepto mascotas',equipaje:'Lugar para equipaje',sin_humo:'Sin humo'};

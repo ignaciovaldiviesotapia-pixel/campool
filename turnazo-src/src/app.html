@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turnos online</title>
+<meta name="theme-color" content="#12663a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--STYLE-->
+<style>
+.item .d{flex:1 1 120px}
+.loading{color:var(--mute);text-align:center;padding:30px 0}
+.banner{border-radius:14px;padding:10px 14px;margin:12px 0;font-size:14px;background:var(--ball);color:var(--ballink);font-weight:600}
+.banner.info{background:var(--free);color:var(--freeink)}
+.link{word-break:break-all}
+.minor{background:none;border:0;color:var(--mute);text-decoration:underline;font-size:13px;padding:6px 0;min-height:32px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar1">
+    <div class="logo"><svg width="22" height="22" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="#d6f23b"/><path d="M5 11c6 3 6 9 0 12M29 11c-6 3-6 9 0 12" stroke="#12663a" stroke-width="2.6" fill="none"/></svg>Turnos online</div>
+    <button class="adm" id="admBtn" data-a="admin"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Administración</span></button>
+  </div>
+  <h1 id="hTitle">Cargando…</h1>
+  <p id="hSub"></p>
+</header>
+<main class="wrap" id="wrap"><section class="app" id="view"><p class="loading">Cargando…</p></section></main>
+<p class="foot" id="foot"></p>
+<div id="sheet" hidden><div class="scrim" data-a="close"></div><div class="panel" role="dialog" aria-modal="true" id="panel"></div></div>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const CFG = window.TZ_CONFIG || {};
+const TZ = 'America/Argentina/Buenos_Aires';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '$' + Math.round(n).toLocaleString('es-AR');
+const Q = new URLSearchParams(location.search);
+const SLUG = Q.get('v') || CFG.venue || 'potrero-norte';
+const BASE = location.origin + location.pathname;
+const ls = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d } catch (e) { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } } };
+const hm = t => new Date(t).toLocaleTimeString('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
+const ymd = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const DN = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const DAYS = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.now() + i * 864e5); const [y, m, dd] = ymd(d).split('-').map(Number); const wd = new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); return { key: ymd(d), i, wd, n: dd } });
+const dayLbl = t => { const k = ymd(new Date(t)); const d = DAYS.find(x => x.key === k); if (d && d.i === 0) return 'Hoy'; if (d && d.i === 1) return 'Mañana'; const x = new Date(t); return new Intl.DateTimeFormat('es-AR', { timeZone: TZ, weekday: 'short', day: 'numeric' }).format(x) };
+const when = t => `${dayLbl(t)} ${hm(t)}`;
+const KIND = { f5: 'Fútbol 5', f8: 'Fútbol 8' };
+const PL = { f5: [10, 11, 12], f8: [16, 17, 18] };
+const ERR = { taken: 'Ese horario se ocupó recién. Elegí otro.', spot_taken: 'Ese lugar lo tomó otro recién. Elegí otro.', closed: 'Ya cerró el pago online de este partido.', name_required: 'Poné tu nombre y apellido.', phone_required: 'Poné tu celular con característica (10 números).', too_late: 'Ese horario ya empezó o empieza muy pronto.', spot_expired: 'Se venció el tiempo para pagar. Probá de nuevo.', not_ready: 'El organizador todavía no confirmó la reserva.', bad_code: 'El código no es correcto.', blocked: 'Ese horario no está disponible.', booking_cancelled: 'Esta reserva se canceló.', nothing_to_cover: 'No quedan lugares por pagar.', organizer_cannot_drop: 'El organizador no se puede bajar: si no van, cancelá la reserva.', cannot_drop: 'No se pudo: ese lugar ya no está a tu nombre.', not_found: 'No encontramos esa reserva.', mp_not_connected: 'El predio todavía no conectó Mercado Pago.', 'Invalid login credentials': 'Mail o contraseña incorrectos.', 'Email not confirmed': 'Tenés que confirmar tu mail primero (revisá tu correo).' };
+const errMsg = e => { const m = (e && (e.message || e.error_description || e.error)) || String(e); for (const k in ERR) if (m.includes(k)) return ERR[k]; return 'Algo salió mal. Probá de nuevo en un rato.' };
+
+if (!CFG.url || !CFG.key || !window.supabase) { $('#view').innerHTML = '<p class="loading">Falta configurar la conexión (config.js).</p>'; throw new Error('config') }
+const sb = supabase.createClient(CFG.url, CFG.key);
+const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data };
+const refunds = () => sb.functions.invoke('mp-refunds', { body: {} }).catch(() => { });
+
+let V = null, S = { kind: 'f5', day: 0 }, SH = null, timer = null, holdT = null;
+let USER = ls.get('tz-user', null);
+
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 3600) }
+function sheet(h) { clearInterval(holdT); $('#panel').innerHTML = '<button class="x" data-a="close" aria-label="Cerrar">×</button>' + h; $('#sheet').hidden = false; const f = $('#panel').querySelector('input:not([type=checkbox]):not([type=radio])'); if (f) f.focus() }
+function close() { clearInterval(holdT); $('#sheet').hidden = true; SH = null }
+function poll(fn, ms) { clearInterval(timer); timer = setInterval(() => { if ($('#sheet').hidden && document.visibilityState === 'visible') fn() }, ms) }
+const chips = (k, a) => Object.keys(KIND).filter(x => V.courts.some(c => c.kind === x)).map(x => `<button class="chip" data-a="${a}" data-k="${x}" aria-pressed="${k === x}">${KIND[x]}</button>`).join('');
+const dstrip = (d, a) => DAYS.map(x => `<button class="day" data-a="${a}" data-d="${x.i}" aria-pressed="${d === x.i}"><span>${x.i === 0 ? 'Hoy' : x.i === 1 ? 'Mañ' : DN[x.wd]}</span><b>${x.n}</b></button>`).join('');
+const busy = (b, on, txt) => { if (!b) return; b.disabled = on; if (txt) b.textContent = txt };
+
+/* ---------- Página del predio ---------- */
+async function venuePage(fresh) {
+  const view = $('#view');
+  if (!fresh) view.innerHTML = `<div class="ph"><div><h2>Reservá tu cancha</h2><div class="sub" id="who"></div></div><span class="tag" id="rules"></span></div>
+    <div id="modeBanner"></div>
+    <div class="row" id="sp" role="group" aria-label="Tipo de cancha"></div><div class="row" id="days" role="group" aria-label="Día"></div>
+    <div class="legend"><span><i style="background:var(--free)"></i>Libre</span><span><i style="background:var(--taken)"></i>Ocupado (tocá y te avisamos si se libera)</span></div>
+    <div class="g" id="grid"><p class="loading">Cargando turnos…</p></div>
+    <h3>Mis turnos</h3><div class="list" id="mine"><p class="loading">…</p></div>`;
+  $('#who').innerHTML = USER ? `Reservás como ${esc(USER.name)} · <button class="minor" data-a="forget">no soy yo</button>` : 'Elegí cancha, día y horario.';
+  $('#rules').textContent = `Seña ${V.sena_pct}% · cancelás sin cargo hasta ${V.cancel_h} h antes`;
+  $('#modeBanner').innerHTML = V.pay_mode === 'test' ? '<div class="banner">Modo prueba: los pagos se simulan, no se cobra nada.</div>' : '';
+  $('#sp').innerHTML = chips(S.kind, 'kind'); $('#days').innerHTML = dstrip(S.day, 'day');
+  await Promise.all([grid(), mine()]);
+  poll(() => { grid(); mine() }, 15000);
+}
+async function grid() {
+  const av = await rpc('availability', { p_slug: SLUG, p_date: DAYS[S.day].key }).catch(() => null);
+  if (!av) { $('#grid').innerHTML = '<p class="loading">No se pudo cargar. Revisá tu conexión.</p>'; return }
+  const courts = V.courts.filter(c => c.kind === S.kind), times = [...new Set(av.map(x => x.t))];
+  const at = Object.fromEntries(av.map(x => [x.court + '|' + x.t, x]));
+  const g = $('#grid'); g.style.gridTemplateColumns = `58px repeat(${courts.length},minmax(0,1fr))`;
+  let h = '<div></div>' + courts.map(c => `<div class="gh">${esc(c.name)}</div>`).join('');
+  for (const t of times) {
+    h += `<div class="gt">${hm(t)}</div>`;
+    for (const c of courts) {
+      const x = at[c.id + '|' + t];
+      if (!x || x.state === 'past') h += '<button class="cell past" disabled aria-label="Horario pasado">–</button>';
+      else if (x.state === 'blocked') h += '<button class="cell bl" data-a="blk"><b>No disponible</b></button>';
+      else if (x.state === 'taken') h += `<button class="cell taken" data-a="wait" data-c="${c.id}" data-t="${x.t}"><b>Ocupado</b>Avisame</button>`;
+      else h += `<button class="cell free" data-a="book" data-c="${c.id}" data-t="${x.t}" data-p="${x.price}"><b>${money(x.price)}</b>${x.price === c.price_night && c.price_night !== c.price_day ? 'con luz' : 'libre'}</button>`;
+    }
+  }
+  g.innerHTML = h;
+}
+const spotChips = b => `<div class="pp">${(b.spots || []).map(s => `<span class="${s.state === 'paid' ? 'ok' : ''}">${s.state === 'paid' ? esc(s.name) : s.state === 'pending' ? esc(s.name) + ' · pagando' : s.left ? 'Libre · se bajó ' + esc(s.left.split(' ')[0]) : 'Lugar libre'}</span>`).join('')}</div>`;
+async function mine() {
+  const keys = ls.get('tz-org', []); if (!keys.length) { $('#mine').innerHTML = '<div class="empty">Todavía no tenés turnos. Tocá un horario verde.</div>'; return }
+  const list = await rpc('my_bookings', { p_keys: keys }).catch(() => null); if (!list) return;
+  $('#mine').innerHTML = list.length ? list.map(b => {
+    const paid = (b.spots || []).filter(s => s.state === 'paid').length, free = b.players - paid;
+    const split = b.pay_who === 'split';
+    const st = b.status === 'hold' ? '<span class="st op">Falta que pagues para confirmar</span>' : '';
+    return `<div class="item"><div class="t">${hm(b.starts_at)}</div><div class="d"><b>${KIND[b.kind]} · ${dayLbl(b.starts_at)}</b><span>${esc(b.court)} · ${split ? (b.pay_what === 'total' ? 'cancha' : 'seña') + ' dividida entre ' + b.players + ' · ' + money(b.share) + ' c/u' : (b.pay_what === 'total' ? 'cancha' : 'seña') + ' ' + money(b.share)}${b.pay_what === 'total' ? '' : ' · resto ' + money(b.total - b.sena) + ' en el predio'}</span><br>${st}${b.fixed_req ? `<span class="st ${b.fixed ? 'fx' : 'op'}">${b.fixed ? 'Turno fijo' : 'Turno fijo: esperando al predio'}</span>` : ''}</div>
+      <button class="btn alt sm" data-a="cancel" data-k="${b.org_key}" data-w="${esc(when(b.starts_at))}">Cancelar</button>
+      ${split && b.status === 'confirmed' ? `<div class="spb"><div class="spt"><b>${paid} de ${b.players} pagaron</b><span>${money(paid * b.share)} de ${money(b.players * b.share)}</span></div><div class="bar"><i style="width:${paid / b.players * 100}%"></i></div>${spotChips(b)}
+        ${free > 0 && !b.closed ? `<span class="note">Pueden pagar hasta el ${esc(when(b.pay_cut).toLowerCase())}.</span><div class="oa"><button class="btn sm" data-a="share" data-tok="${b.token}" data-w="${esc(KIND[b.kind] + ' ' + when(b.starts_at).toLowerCase())}" data-s="${b.share}">Link del partido</button><a class="btn y sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Quedan ${free} lugares para el ${KIND[b.kind].toLowerCase()} del ${when(b.starts_at).toLowerCase()} (${money(b.share + V.fee)} c/u). Tomá el tuyo: ${BASE}?p=${b.token}`)}">Recordar al grupo</a><button class="btn alt sm" data-a="cover" data-k="${b.org_key}" data-n="${free}" data-s="${b.share}">Pagar yo lo que falta (${money(free * b.share)})</button></div>` : free > 0 ? `<span class="note"><b>Cerró el pago online.</b> Faltan ${free} (${money(free * b.share)}) y se pagan en el predio.</span>` : '<span class="note">¡Pagaron todos!</span>'}</div>` : ''}</div>`
+  }).join('') : '<div class="empty">Todavía no tenés turnos. Tocá un horario verde.</div>';
+}
+
+/* ---------- Reservar ---------- */
+function whoFields() { return `<label>Nombre y apellido<input type="text" id="uN" autocomplete="name" value="${esc(USER?.name || '')}" placeholder="Ej: Nicolás Gómez"></label><label>Celular<input type="tel" id="uP" autocomplete="tel" inputmode="tel" value="${esc(USER?.phone || '')}" placeholder="11 2345-6789"></label>` }
+function readWho() { const n = $('#uN').value.trim(), p = $('#uP').value.replace(/\D/g, ''); if (n.length < 3) throw new Error('name_required'); if (p.length < 10) throw new Error('phone_required'); USER = { name: n.slice(0, 60), phone: p }; ls.set('tz-user', USER); return USER }
+function bookSum() {
+  const t = SH.price, sn = Math.round(t * V.sena_pct / 100 / 100) * 100, base = SH.all ? t : sn, n = SH.split ? Math.max(2, SH.n) : 1;
+  SH.pay = Math.ceil(base / n / 100) * 100;
+  return `<div><span>${esc(SH.court.name)} · 1 hora</span><b>${money(t)}</b></div><div><span>Seña (${V.sena_pct}%)</span><b>${money(sn)}</b></div>
+  ${SH.split ? `<div><span>${SH.all ? 'Cancha' : 'Seña'} ÷ ${n} jugadores</span><b>${money(SH.pay)} c/u</b></div>` : ''}
+  <div><span>Resto, en el predio</span><b>${money(SH.all ? 0 : t - sn)}${SH.extra ? ' + ' + money(V.extras_price) : ''}</b></div>
+  <div><span>${SH.split ? 'Tu parte' : SH.all ? 'La cancha' : 'La seña'} + cargo de servicio</span><b>${money(SH.pay)} + ${money(V.fee)}</b></div>
+  <div><span>Pagás ahora</span><b class="big">${money(SH.pay + V.fee)}</b></div>`;
+}
+function refreshBook() { $('#bSum').innerHTML = bookSum(); $('#bPay').textContent = (SH.split ? 'Pagar mi parte ' : SH.all ? 'Pagar la cancha ' : 'Pagar la seña ') + money(SH.pay + V.fee); $('#bNn').textContent = SH.n; document.querySelectorAll('#bQ .chip').forEach(c => c.setAttribute('aria-pressed', +c.dataset.v === SH.n)) }
+function openBook(courtId, t, price) {
+  const court = V.courts.find(c => c.id === courtId);
+  SH = { court, t, price, split: true, all: true, n: PL[court.kind][0], extra: false, fixed: false };
+  sheet(`<h2>${KIND[court.kind]} · ${esc(when(t))}</h2><div class="note">${esc(court.name)} · ${V.name}</div>
+  <div class="f">${whoFields()}</div>
+  <div class="f">
+   <div class="q"><b>1. ¿Qué pagan ahora?</b><div class="pm" role="radiogroup"><label><input type="radio" name="pwhat" value="total" checked><span>Toda la cancha<br><span class="note">En el predio no se paga nada</span></span></label><label><input type="radio" name="pwhat" value="sena"><span>Solo la seña (${V.sena_pct}%)<br><span class="note">El resto se paga en el predio</span></span></label></div></div>
+   <div class="q"><b>2. ¿Quién paga?</b><div class="pm" role="radiogroup"><label><input type="radio" name="pwho" value="split" checked><span>Cada uno su parte, con el link<br><span class="note">Mandás un link al grupo y cada uno paga lo suyo</span></span></label><label><input type="radio" name="pwho" value="solo"><span>Pago yo todo de una</span></label></div></div>
+   <div class="q" id="bCnt"><b>3. ¿Cuántos van a jugar?</b><div class="qp" id="bQ">${PL[court.kind].map(v => `<button class="chip" data-a="nq" data-v="${v}" aria-pressed="${v === SH.n}">${v}</button>`).join('')}</div>
+    <div class="step"><button data-a="n-" aria-label="Menos">−</button><b id="bNn">${SH.n}</b> en total, con vos<button data-a="n+" aria-label="Más">+</button></div><span class="note">El precio se divide entre todos. Contá a los suplentes si también pagan.</span></div>
+   <label class="tg">Pecheras y pelota (+${money(V.extras_price)}, se paga en el predio)<input type="checkbox" id="bX"></label>
+   <label class="tg">Pedir este horario fijo todas las semanas (lo confirma el predio)<input type="checkbox" id="bF"></label>
+  </div>
+  <div class="sum" id="bSum">${bookSum()}</div>
+  <p class="note">Te guardamos el horario ${V.hold_min} minutos para pagar. Si se cancela hasta ${V.cancel_h} h antes, a cada uno se le devuelve lo que pagó.</p>
+  <div class="err" id="bE"></div><button class="btn w" data-a="goBook" id="bPay">Pagar mi parte ${money(SH.pay + V.fee)}</button>`);
+}
+async function goBook(btn) {
+  try {
+    const u = readWho(); busy(btn, true, 'Reservando…');
+    const r = await rpc('create_booking', { p_slug: SLUG, p_court: SH.court.id, p_starts: SH.t, p_name: u.name, p_phone: u.phone, p_what: SH.all ? 'total' : 'sena', p_who: SH.split ? 'split' : 'solo', p_players: SH.n, p_extras: SH.extra, p_fixed: SH.fixed });
+    const keys = ls.get('tz-org', []); keys.push(r.org_key); ls.set('tz-org', keys);
+    const ctx = { kind: 'book', token: r.match_token, split: SH.split, share: r.share, label: `${KIND[SH.court.kind]} ${when(SH.t).toLowerCase()}` };
+    await pay(r.spot_key, `${SH.split ? 'Tu parte' : 'Reserva'} · ${SH.court.name} · ${when(SH.t)}`, ctx);
+  } catch (e) { $('#bE').textContent = errMsg(e); busy(btn, false, 'Probar de nuevo'); grid() }
+}
+
+/* ---------- Pagar ---------- */
+async function pay(spotKey, label, ctx) {
+  const p = await rpc('begin_payment', { p_spot_key: spotKey });
+  if (p.mode === 'test') {
+    SH = { p, ctx };
+    sheet(`<h2>Pagar ${money(p.amount + p.fee)}</h2><div class="note">${esc(label)}</div>
+    <div class="sum"><div><span>Para el predio</span><b>${money(p.amount)}</b></div><div><span>Cargo de servicio</span><b>${money(p.fee)}</b></div><div><span>Total</span><b class="big">${money(p.amount + p.fee)}</b></div></div>
+    <div class="banner">Modo prueba: no se cobra nada. Cuando el predio conecte Mercado Pago, este paso abre Mercado Pago.</div>
+    <button class="btn w" data-a="testPay">Confirmar pago de prueba</button>`);
+    return;
+  }
+  sheet('<h2>Te llevamos a Mercado Pago…</h2><div class="spin" aria-label="Cargando"></div>');
+  ls.set('tz-pending', { payment: p.payment_id, ctx, at: Date.now() });
+  const back = ctx.kind === 'book' ? `${BASE}?v=${SLUG}` : `${BASE}?p=${ctx.token}`;
+  const { data, error } = await sb.functions.invoke('mp-checkout', { body: { payment_id: p.payment_id, back } });
+  if (error || !data?.init_point) { sheet(`<h2>No se pudo abrir Mercado Pago</h2><p class="note">${esc(errMsg(data?.error ? { message: data.error } : error))}</p><button class="btn w" data-a="close">Volver</button>`); return }
+  location.href = data.init_point;
+}
+function done(ctx) {
+  refunds();
+  if (ctx.kind === 'book') {
+    const link = `${BASE}?p=${ctx.token}`;
+    sheet(`<h2>¡Cancha reservada!</h2><div class="ticket"><div>${esc(V.name)}</div><div class="num">${esc(ctx.label.split(' ').slice(-1)[0])}</div><div>${esc(ctx.label)}</div></div>
+    ${ctx.split ? `<div class="note">Mandá este link al grupo. Cada uno elige un lugar libre, pone su nombre y paga ${money(ctx.share + V.fee)}.</div><div class="links link" id="lk">${esc(link)}</div>
+    <div class="oa"><a class="btn y sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${ctx.label[0].toUpperCase() + ctx.label.slice(1)} en ${V.name}. Cada uno paga ${money(ctx.share + V.fee)}. Elegí tu lugar, poné tu nombre y pagá acá: ${link}`)}">Mandar al grupo de WhatsApp</a><button class="btn alt sm" data-a="copy">Copiar link</button></div>` : ''}
+    <div class="acts"><button class="btn alt" data-a="close">Listo</button></div>`);
+    venuePage(true);
+  } else { close(); matchPage(ctx.token, `¡Listo, ${ctx.name.split(' ')[0]}! Ya estás en el partido.`) }
+}
+
+/* ---------- Link del partido ---------- */
+async function matchPage(token, msg) {
+  const view = $('#view');
+  const m = await rpc('match_info', { p_token: token }).catch(() => null);
+  if (!m) { view.innerHTML = `<h2>Este partido ya no existe</h2><p class="note">Puede que el organizador lo haya cancelado.</p><a class="btn" href="${BASE}?v=${esc(SLUG)}">Ver turnos del predio</a>`; return }
+  const mineSp = ls.get('tz-spots', {})[token] || [];
+  const paid = m.spots.filter(s => s.state === 'paid').length;
+  $('#hTitle').textContent = m.venue; $('#hSub').textContent = `${KIND[m.kind]} de ${m.org} · ${when(m.starts_at)}`;
+  view.innerHTML = `<div class="ph"><div><h2>${KIND[m.kind]} de ${esc(m.org)}</h2><div class="sub">${esc(when(m.starts_at))} a ${hm(new Date(new Date(m.starts_at).getTime() + 3600e3))} · ${esc(m.court)}</div></div><span class="tag">${paid}/${m.players}</span></div>
+  ${msg ? `<div class="banner info">${esc(msg)}</div>` : ''}${m.mode === 'test' ? '<div class="banner">Modo prueba: los pagos se simulan.</div>' : ''}
+  <div class="sum"><div><span>Juegan</span><b>${m.players}</b></div><div><span>Cada uno paga</span><b class="big">${money(m.share + m.fee)}</b></div><div><span>Su parte + cargo de servicio</span><b>${money(m.share)} + ${money(m.fee)}</b></div><div class="bar" style="display:block"><i style="width:${paid / m.players * 100}%"></i></div></div>
+  <p class="note">${m.status !== 'confirmed' ? 'El organizador todavía no confirmó la reserva. Probá en un ratito.' : m.closed ? '<b>Se cerró el pago online.</b> Los lugares que faltan se pagan en el predio.' : 'Se puede pagar hasta el ' + esc(when(m.pay_cut).toLowerCase()) + '. Si te bajás antes, tu lugar queda libre para otro y te devolvemos la plata cuando alguien lo tome.'}</p>
+  <div class="list">${m.spots.map(s => { const me = mineSp.find(x => x.idx === s.idx);
+    return s.state === 'paid' ? `<div class="item"><div class="t">${s.idx}</div><div class="d"><b>${esc(s.name)}${me ? ' (vos)' : ''}</b><span>Pagó</span></div>${me && !m.closed && s.idx > 1 ? `<button class="btn alt sm" data-a="drop" data-tok="${token}" data-i="${s.idx}">Me bajo</button>` : ''}</div>`
+      : s.state === 'pending' ? `<div class="item"><div class="t">${s.idx}</div><div class="d"><b>${esc(s.name)}</b><span>Está pagando…</span></div></div>`
+      : `<div class="item"><div class="t">${s.idx}</div><div class="d"><b>Lugar libre</b><span>${s.left ? 'Se bajó ' + esc(s.left.split(' ')[0]) : m.closed ? 'Se paga en el predio' : 'Tocá para quedártelo'}</span></div>${!m.closed && m.status === 'confirmed' ? `<button class="btn y sm" data-a="take" data-tok="${token}" data-i="${s.idx}" data-s="${m.share}" data-f="${m.fee}">Tomar este lugar</button>` : ''}</div>` }).join('')}</div>
+  <p class="note">Esta página la ven solo los que tienen el link del organizador.</p>
+  <button class="minor" data-a="home">Ver los turnos de ${esc(m.venue)}</button>`;
+  poll(() => matchPage(token), 10000);
+}
+function takeSheet(token, idx, share, fee) {
+  SH = { token, idx, share };
+  sheet(`<h2>Lugar ${idx}</h2><div class="note">Poné tu nombre para que el grupo sepa que pagaste.</div>
+  <div class="f">${whoFields()}</div><div class="err" id="tE"></div>
+  <button class="btn w" data-a="takePay">Pagar ${money(share + fee)}</button><p class="note">Incluye ${money(fee)} de cargo de servicio.</p>`);
+}
+
+/* ---------- Administración ---------- */
+let A = { tab: 'hoy', kind: 'f5', day: 0, vid: null, venue: null, courts: [], ch: null };
+async function adminPage() {
+  clearInterval(timer);
+  $('#hTitle').textContent = 'Administración'; $('#hSub').textContent = V ? V.name : '';
+  $('#admBtn span').textContent = 'Ver página de reservas';
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return adminLogin();
+  const { data: adm } = await sb.from('venue_admins').select('venue_id');
+  if (!adm || !adm.length) return adminClaim(session.user.email);
+  A.vid = adm[0].venue_id;
+  await adminLoad();
+  if (!A.ch) A.ch = sb.channel('adm').on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter: `venue_id=eq.${A.vid}` }, () => adminRender(true)).subscribe();
+  adminRender();
+  if (Q.get('mp')) { toast({ ok: '¡Mercado Pago conectado!', error: 'No se pudo conectar Mercado Pago. Probá de nuevo.', vencido: 'El link venció. Probá de nuevo.', cancelado: 'Conexión cancelada.' }[Q.get('mp')] || ''); history.replaceState(null, '', `${BASE}?admin=1`) }
+  poll(() => adminRender(true), 30000);
+}
+async function adminLoad() {
+  const [{ data: v }, { data: c }] = await Promise.all([sb.from('venues').select('*').eq('id', A.vid).single(), sb.from('courts').select('*').eq('venue_id', A.vid).order('sort')]);
+  A.venue = v; A.courts = c || [];
+}
+function adminLogin(msg) {
+  $('#view').innerHTML = `<h2>Administración del predio</h2><p class="note">Solo para el personal del predio. Entrá con tu mail; la primera vez te vamos a pedir el código del predio.</p>
+  ${msg ? `<div class="banner info">${esc(msg)}</div>` : ''}
+  <form class="f" id="loginF"><label>Mail<input type="text" id="aM" autocomplete="email" inputmode="email"></label><label>Contraseña<input type="password" id="aP" autocomplete="current-password"></label>
+  <div class="err" id="aE"></div><button class="btn w" type="submit">Entrar</button><button class="btn alt w" type="button" data-a="signup">Crear cuenta</button></form>`;
+}
+function adminClaim(email) {
+  $('#view').innerHTML = `<h2>Código del predio</h2><p class="note">Entraste como ${esc(email)}. Para administrar el predio, ingresá el código que te dimos.</p>
+  <form class="f" id="claimF"><label>Código<input type="text" id="aC" autocapitalize="characters" autocomplete="off"></label><div class="err" id="aE"></div><button class="btn w" type="submit">Confirmar</button></form>
+  <button class="minor" data-a="logout">Salir</button>`;
+}
+async function adminRender(soft) {
+  const v = A.venue, view = $('#view');
+  const today = await rpc('admin_day', { p_venue: A.vid, p_date: DAYS[0].key }).catch(() => null); if (!today) return;
+  const bk = today.bookings || [];
+  const slots = A.courts.length * ((v.open_to - v.open_from) / v.slot_min + 1);
+  const online = bk.reduce((a, b) => a + b.online, 0), due = bk.filter(b => !b.paid_venue && !b.no_show).reduce((a, b) => a + Math.max(0, b.total - b.online - b.offline), 0);
+  const occ = Math.round(bk.length / slots * 100);
+  if (!soft || !view.querySelector('#obody')) view.innerHTML = `<div class="ph"><div><h2>${esc(v.name)}</h2><div class="sub">Panel del predio · <button class="minor" data-a="logout">Salir</button></div></div><span class="tag">${v.pay_mode === 'mp' ? 'Mercado Pago conectado' : 'Modo prueba'}</span></div>
+    <div class="kpis" id="kpi"></div>
+    <div class="tabs" role="group">${[['hoy', 'Agenda de hoy'], ['grilla', 'Grilla y reservas'], ['fijos', 'Turnos fijos'], ['ajustes', 'Precios y reglas'], ['mp', 'Mercado Pago']].map(([k, l]) => `<button data-ot="${k}" aria-pressed="${A.tab === k}">${l}</button>`).join('')}</div>
+    <div id="obody"></div><h3>Movimientos</h3><div class="feed" id="feed"></div>`;
+  $('#kpi').innerHTML = `<div class="kpi"><div class="num">${occ}%</div><span>Ocupación de hoy</span><div class="bar"><i style="width:${occ}%"></i></div></div>
+    <div class="kpi"><div class="num">${money(online)}</div><span>Cobrado online hoy</span></div>
+    <div class="kpi"><div class="num">${money(due)}</div><span>Falta cobrar hoy en el predio</span></div>
+    <div class="kpi"><div class="num">${today.waitlist}</div><span>En lista de espera</span></div>`;
+  document.querySelectorAll('[data-ot]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ot === A.tab));
+  const { data: ev } = await sb.from('events').select('at,text').eq('venue_id', A.vid).order('at', { ascending: false }).limit(12);
+  $('#feed').innerHTML = (ev || []).map(e => `<div><time>${esc(hm(e.at))}</time><span>${esc(e.text)}</span></div>`).join('') || '<div><span>Sin movimientos todavía.</span></div>';
+  const ob = $('#obody');
+  if (A.tab === 'hoy') ob.innerHTML = '<div class="list" style="margin-top:12px">' + (bk.length ? bk.map(b => bookRow(b)).join('') : '<div class="empty">Hoy no hay turnos.</div>') + '</div>';
+  else if (A.tab === 'grilla') await adminGrid(ob);
+  else if (A.tab === 'fijos') await adminFixed(ob);
+  else if (A.tab === 'ajustes' && !ob.querySelector('.set')) adminSettings(ob);
+  else if (A.tab === 'mp') adminMp(ob);
+}
+const courtName = id => (A.courts.find(c => c.id === id) || {}).name || '';
+function bookStatus(b) {
+  const paid = (b.spots || []).filter(s => s.state === 'paid').length;
+  if (b.no_show) return '<span class="st no">No vino</span>';
+  if (b.paid_venue || b.online + b.offline >= b.total) return '<span class="st ok">Pagado completo</span>';
+  if (b.status === 'hold') return '<span class="st op">Pagando…</span>';
+  if (b.pay_who === 'split') return `<span class="st ${b.closed && paid < b.players ? 'no' : 'op'}">${b.closed && paid < b.players ? 'Cerró el pago online · faltan ' + (b.players - paid) : paid + '/' + b.players + ' pagaron online'}</span>`;
+  return b.source === 'admin' ? `<span class="st ${b.offline ? 'ok' : 'no'}">${esc(b.note)}</span>` : '<span class="st ok">Pagó online</span>';
+}
+function bookRow(b) {
+  const owe = Math.max(0, b.total - b.online - b.offline);
+  return `<div class="item"><div class="t">${hm(b.starts_at)}</div><div class="d"><b>${esc(b.name)}</b><span>${esc(courtName(b.court))} · ${esc(b.phone)}</span><br>${bookStatus(b)} ${b.source === 'admin' ? '<span class="st tel">Por teléfono</span>' : ''}</div>
+  ${b.paid_venue || b.no_show || owe === 0 ? '' : `<div class="oa"><button class="btn sm" data-a="mark" data-id="${b.id}" data-m="paid_venue">Cobrar ${money(owe)}</button><button class="btn alt sm" data-a="mark" data-id="${b.id}" data-m="no_show">No vino</button></div>`}</div>`;
+}
+async function adminGrid(ob) {
+  const d = DAYS[A.day].key;
+  const [av, day] = await Promise.all([rpc('availability', { p_slug: A.venue.slug, p_date: d }), rpc('admin_day', { p_venue: A.vid, p_date: d })]);
+  const courts = A.courts.filter(c => c.kind === A.kind && c.active), times = [...new Set(av.map(x => x.t))];
+  const at = Object.fromEntries(av.map(x => [x.court + '|' + new Date(x.t).getTime(), x]));
+  const bk = Object.fromEntries(day.bookings.map(b => [b.court + '|' + new Date(b.starts_at).getTime(), b]));
+  const bl = Object.fromEntries(day.blocks.map(b => [b.court + '|' + new Date(b.starts_at).getTime(), b]));
+  A.dayData = day;
+  let h = '<div></div>' + courts.map(c => `<div class="gh">${esc(c.name)}</div>`).join('');
+  for (const t of times) {
+    h += `<div class="gt">${hm(t)}</div>`;
+    for (const c of courts) {
+      const k = c.id + '|' + new Date(t).getTime(), x = at[k], b = bk[k], B = bl[k];
+      if (B) h += `<button class="cell bl" data-a="unblk" data-id="${B.id}"><b>${esc(B.reason)}</b>Tocá para liberar</button>`;
+      else if (b) { const owe = Math.max(0, b.total - b.online - b.offline); h += `<button class="cell ab${b.no_show ? '' : owe === 0 || b.paid_venue ? ' ok' : b.online + b.offline ? '' : ' warn'}" data-a="det" data-id="${b.id}"><b>${esc(b.name.split(' ')[0])}</b>${b.no_show ? 'No vino' : owe === 0 || b.paid_venue ? 'Pagado' : b.status === 'hold' ? 'Pagando…' : 'Debe ' + money(owe)}</button>` }
+      else if (!x || x.state === 'past') h += '<button class="cell past" disabled>–</button>';
+      else h += `<button class="cell af" data-a="manual" data-c="${c.id}" data-t="${x.t}"><b>Libre</b>${money(x.price)}</button>`;
+    }
+  }
+  ob.innerHTML = `<div class="row">${chips(A.kind, 'akind')}</div><div class="row">${dstrip(A.day, 'aday')}</div><p class="note" style="margin:6px 0 8px">Tocá un horario libre para cargar una reserva por teléfono o bloquearlo. Tocá una reserva para ver el detalle.</p><div class="g" id="agrid" style="grid-template-columns:58px repeat(${courts.length},minmax(0,1fr))">${h}</div>`;
+}
+async function adminFixed(ob) {
+  const { data } = await sb.from('fixed_requests').select('*').eq('venue_id', A.vid).order('created_at', { ascending: false }).limit(40);
+  const W = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'], mm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const pend = (data || []).filter(f => f.status === 'pending'), ok = (data || []).filter(f => f.status === 'approved');
+  ob.innerHTML = `<h3>Pedidos para aprobar</h3><div class="list">${pend.map(f => `<div class="item"><div class="t">${mm(f.minute)}</div><div class="d"><b>${esc(f.name)}</b><span>Quiere ${esc(courtName(f.court_id))} todos los ${W[f.dow]} · ${esc(f.phone)}</span></div><div class="oa"><button class="btn sm" data-a="fx" data-id="${f.id}" data-s="approved">Aprobar</button><button class="btn alt sm" data-a="fx" data-id="${f.id}" data-s="rejected">Rechazar</button></div></div>`).join('') || '<div class="empty">No hay pedidos pendientes.</div>'}</div>
+  <h3>Turnos fijos aprobados</h3><div class="list">${ok.map(f => `<div class="item"><div class="t">${mm(f.minute)}</div><div class="d"><b>${esc(f.name)}</b><span>${esc(courtName(f.court_id))} · todos los ${W[f.dow]}</span></div></div>`).join('') || '<div class="empty">Todavía no hay turnos fijos.</div>'}</div>`;
+}
+function adminSettings(ob) {
+  const v = A.venue, sel = (id, arr, cur, f) => `<select id="${id}">${arr.map(x => `<option value="${x}"${x === cur ? ' selected' : ''}>${f(x)}</option>`).join('')}</select>`;
+  ob.innerHTML = `<div class="set">
+   <label>Seña para confirmar: <output id="oS">${v.sena_pct}%</output><input type="range" min="0" max="100" step="5" value="${v.sena_pct}" id="iS"></label>
+   <label>Tiempo para pagar al reservar${sel('iH', [5, 10, 15, 30], v.hold_min, x => x + ' minutos; si no paga, se libera')}</label>
+   <label>Plazo para que cada jugador pague su lugar${sel('iP', [1, 2, 3, 6, 12], v.pay_by_h, x => 'hasta ' + x + (x > 1 ? ' horas' : ' hora') + ' antes')}<span>Lo que no se pagó online para ese momento se cobra en el predio.</span></label>
+   <label>Cancelación sin cargo hasta${sel('iC', [6, 12, 24, 48], v.cancel_h, x => x + ' horas antes')}</label>
+   <label>Precio con luz desde${sel('iN', [17, 18, 19, 20], v.night_from, x => 'las ' + x + ':00')}</label>
+   <label>Pecheras y pelota<input type="number" id="iX" step="500" min="0" value="${v.extras_price}"></label>
+   <div><div class="pr note"><span>Precio por hora</span><span>De día</span><span>Con luz</span></div>${A.courts.map(c => `<div class="pr" style="margin-top:6px"><b>${esc(c.name)}</b><input type="number" step="1000" min="0" data-cd="${c.id}" value="${c.price_day}" aria-label="${esc(c.name)} de día"><input type="number" step="1000" min="0" data-cn="${c.id}" value="${c.price_night}" aria-label="${esc(c.name)} con luz"></div>`).join('')}</div>
+   <button class="btn w" data-a="saveSet">Guardar cambios</button>
+   <p class="note">El cargo de servicio (${money(v.fee)} por pago) lo paga el jugador; el predio recibe su precio completo.</p></div>`;
+}
+function adminMp(ob) {
+  const v = A.venue;
+  ob.innerHTML = v.mp_connected ? `<div class="banner info" style="margin-top:14px">Mercado Pago está conectado. Cada pago entra directo en la cuenta del predio.</div><p class="note">Si cambiaste de cuenta, podés volver a conectarla.</p><button class="btn alt" data-a="mpConnect">Volver a conectar</button>`
+    : `<p style="margin-top:14px">Conectá la cuenta de Mercado Pago del predio para empezar a cobrar de verdad. Los pagos de los jugadores entran directo en esa cuenta.</p><p class="note">Mientras no esté conectada, la página funciona en modo prueba: se puede reservar y armar partidos, pero los pagos se simulan.</p><button class="btn y w" data-a="mpConnect">Conectar Mercado Pago</button>`;
+}
+
+/* ---------- Eventos ---------- */
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-a],[data-ot]'); if (!t) return;
+  if (t.dataset.ot) { A.tab = t.dataset.ot; $('#obody').innerHTML = '<p class="loading">Cargando…</p>'; adminRender(true); return }
+  const a = t.dataset.a, d = t.dataset;
+  try {
+    if (a === 'close') close();
+    else if (a === 'admin') { if (Q.get('admin')) location.href = `${BASE}?v=${SLUG}`; else location.href = `${BASE}?admin=1` }
+    else if (a === 'home') location.href = `${BASE}?v=${SLUG}`;
+    else if (a === 'kind') { S.kind = d.k; $('#sp').innerHTML = chips(S.kind, 'kind'); grid() }
+    else if (a === 'day') { S.day = +d.d; $('#days').innerHTML = dstrip(S.day, 'day'); grid() }
+    else if (a === 'forget') { USER = null; ls.set('tz-user', null); venuePage(true) }
+    else if (a === 'book') openBook(d.c, d.t, +d.p);
+    else if (a === 'blk') toast('Ese horario no está disponible.');
+    else if (a === 'nq') { SH.n = +d.v; refreshBook() }
+    else if (a === 'n-' || a === 'n+') { SH.n = Math.min(30, Math.max(2, SH.n + (a === 'n+' ? 1 : -1))); refreshBook() }
+    else if (a === 'goBook') await goBook(t);
+    else if (a === 'testPay') { busy(t, true, 'Procesando…'); const { p, ctx } = SH; const r = await rpc('confirm_test_payment', { p_payment: p.payment_id }); if (r === 'approved') done(ctx); else { sheet(`<h2>No se pudo</h2><p class="note">El lugar ya no estaba disponible. No se cobró nada.</p><button class="btn w" data-a="close">Volver</button>`); refunds() } }
+    else if (a === 'copy') { try { await navigator.clipboard.writeText($('#lk').textContent); toast('Link copiado') } catch (_) { toast('Mantené apretado el link para copiarlo') } }
+    else if (a === 'share') { const link = `${BASE}?p=${d.tok}`; sheet(`<h2>Link del partido</h2><div class="note">Cada uno elige un lugar, pone su nombre y paga ${money(+d.s + V.fee)}.</div><div class="links link" id="lk">${esc(link)}</div><div class="oa"><a class="btn y sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${d.w} en ${V.name}. Elegí tu lugar y pagá acá: ${link}`)}">Mandar por WhatsApp</a><button class="btn alt sm" data-a="copy">Copiar link</button><a class="btn alt sm" href="${esc(link)}">Abrir</a></div>`) }
+    else if (a === 'cover') { busy(t, true, 'Preparando…'); const r = await rpc('cover_rest', { p_org_key: d.k }); await pay(r.spot_key, `Lo que falta de ${r.spots} jugadores`, { kind: 'cover', token: null }) }
+    else if (a === 'cancel') { SH = { key: d.k }; sheet(`<h2>¿Cancelar el turno?</h2><div class="note">${esc(d.w)}</div><p class="note">Si faltan más de ${V.cancel_h} h se le devuelve a cada uno lo que pagó. Si falta menos, la seña queda para el predio.</p><div class="acts"><button class="btn r" data-a="doCancel">Sí, cancelar</button><button class="btn alt" data-a="close">Mejor no</button></div>`) }
+    else if (a === 'doCancel') { busy(t, true, 'Cancelando…'); const r = await rpc('cancel_booking', { p_org_key: SH.key }); refunds(); close(); toast(r.refund ? 'Turno cancelado. Se devuelve lo pagado.' : 'Turno cancelado. La seña queda para el predio.'); venuePage(true) }
+    else if (a === 'wait') { SH = { c: d.c, t: d.t }; sheet(`<h2>Avisame si se libera</h2><div class="note">${esc(when(d.t))}</div><div class="f">${whoFields()}</div><div class="err" id="wE"></div><button class="btn w" data-a="doWait">Anotarme</button>`) }
+    else if (a === 'doWait') { try { const u = readWho(); await rpc('join_waitlist', { p_slug: SLUG, p_court: SH.c, p_starts: SH.t, p_name: u.name, p_phone: u.phone }); close(); toast('Listo. Si se libera, el predio te avisa.') } catch (er) { $('#wE').textContent = errMsg(er) } }
+    else if (a === 'take') takeSheet(d.tok, +d.i, +d.s, +d.f);
+    else if (a === 'takePay') { try { const u = readWho(); busy(t, true, 'Reservando tu lugar…'); const r = await rpc('take_spot', { p_token: SH.token, p_idx: SH.idx, p_name: u.name, p_phone: u.phone }); const sp = ls.get('tz-spots', {}); (sp[SH.token] = sp[SH.token] || []).push({ idx: SH.idx, key: r.spot_key }); ls.set('tz-spots', sp); await pay(r.spot_key, `Lugar ${SH.idx} a nombre de ${u.name}`, { kind: 'spot', token: SH.token, name: u.name }) } catch (er) { $('#tE').textContent = errMsg(er); busy(t, false, 'Probar de nuevo') } }
+    else if (a === 'drop') { SH = { tok: d.tok, idx: +d.i }; sheet(`<h2>¿Te bajás del partido?</h2><p class="note">Tu lugar queda libre para otro. La plata vuelve a tu cuenta apenas alguien toma tu lugar. Si nadie lo toma antes del cierre, tu parte queda para pagar la cancha.</p><div class="acts"><button class="btn r" data-a="doDrop">Sí, me bajo</button><button class="btn alt" data-a="close">Mejor no</button></div>`) }
+    else if (a === 'doDrop') { const sp = ls.get('tz-spots', {}), mine = (sp[SH.tok] || []).find(x => x.idx === SH.idx); await rpc('drop_spot', { p_spot_key: mine.key }); sp[SH.tok] = sp[SH.tok].filter(x => x.idx !== SH.idx); ls.set('tz-spots', sp); const tok = SH.tok; close(); matchPage(tok, 'Listo, te bajaste. Tu lugar quedó libre para otro.') }
+    else if (a === 'signup') { const m = $('#aM').value.trim(), p = $('#aP').value; if (!m || p.length < 6) { $('#aE').textContent = 'Poné tu mail y una contraseña de 6 o más caracteres.'; return } const { data, error } = await sb.auth.signUp({ email: m, password: p, options: { emailRedirectTo: `${BASE}?admin=1` } }); if (error) { $('#aE').textContent = errMsg(error); return } if (!data.session) adminLogin('Te mandamos un mail para confirmar la cuenta. Confirmala y volvé a entrar.'); else adminPage() }
+    else if (a === 'logout') { await sb.auth.signOut(); adminLogin() }
+    else if (a === 'akind') { A.kind = d.k; adminRender(true) }
+    else if (a === 'aday') { A.day = +d.d; adminRender(true) }
+    else if (a === 'mark') { busy(t, true); await rpc('admin_mark', { p_booking: d.id, p_action: d.m }); close(); adminRender(true) }
+    else if (a === 'det') { const b = (A.dayData?.bookings || []).find(x => x.id === d.id); if (!b) return; const owe = Math.max(0, b.total - b.online - b.offline); sheet(`<h2>${esc(b.name)}</h2><div class="note">${esc(courtName(b.court))} · ${esc(when(b.starts_at))} · ${b.source === 'admin' ? 'cargada por teléfono' : 'reservó por la web'}</div><div class="sum"><div><span>Celular</span><b>${esc(b.phone)}</b></div><div><span>Precio</span><b>${money(b.total)}</b></div><div><span>Pagado online</span><b>${money(b.online)}</b></div><div><span>Pagado en el predio</span><b>${money(b.offline)}</b></div><div><span>Falta cobrar</span><b>${money(b.paid_venue ? 0 : owe)}</b></div></div>${b.pay_who === 'split' ? `<div class="note">Quiénes pagaron:</div>${spotChips(b)}` : ''}<div class="acts">${b.paid_venue || b.no_show || !owe ? '' : `<button class="btn" data-a="mark" data-id="${b.id}" data-m="paid_venue">Cobrar ${money(owe)}</button><button class="btn alt" data-a="mark" data-id="${b.id}" data-m="no_show">No vino</button>`}<button class="btn r" data-a="mark" data-id="${b.id}" data-m="cancel">Cancelar turno</button></div>`) }
+    else if (a === 'manual') { SH = { c: d.c, t: d.t }; sheet(`<h2>${esc(courtName(d.c))} · ${esc(when(d.t))}</h2><div class="note">Reserva que te pidieron por teléfono o en persona</div><div class="f"><label>Nombre<input type="text" id="mN"></label><label>Celular<input type="tel" id="mP"></label><label>Pago<select id="mH"><option value="none">Sin seña</option><option value="cash">Seña en efectivo</option><option value="transfer">Seña por transferencia</option><option value="all">Pagó todo</option></select></label></div><div class="err" id="mE"></div><button class="btn w" data-a="saveManual">Guardar reserva</button><h3>O bloquear el horario</h3><div class="oa">${['Mantenimiento', 'Torneo', 'Evento privado'].map(x => `<button class="btn alt sm" data-a="block" data-r="${x}">${x}</button>`).join('')}</div>`) }
+    else if (a === 'saveManual') { try { busy(t, true); await rpc('admin_book', { p_venue: A.vid, p_court: SH.c, p_starts: SH.t, p_name: $('#mN').value, p_phone: $('#mP').value, p_how: $('#mH').value }); close(); toast('Reserva guardada. Ya no aparece libre en la web.'); adminRender(true) } catch (er) { $('#mE').textContent = errMsg(er); busy(t, false) } }
+    else if (a === 'block') { await rpc('admin_block', { p_venue: A.vid, p_court: SH.c, p_starts: SH.t, p_reason: d.r }); close(); adminRender(true) }
+    else if (a === 'unblk') { await rpc('admin_unblock', { p_block: d.id }); adminRender(true) }
+    else if (a === 'fx') { await rpc('admin_fixed_set', { p_id: d.id, p_status: d.s }); toast(d.s === 'approved' ? 'Turno fijo aprobado' : 'Pedido rechazado'); adminRender(true) }
+    else if (a === 'saveSet') { busy(t, true, 'Guardando…'); await rpc('admin_settings', { p_venue: A.vid, p: { sena_pct: +$('#iS').value, hold_min: +$('#iH').value, pay_by_h: +$('#iP').value, cancel_h: +$('#iC').value, night_from: +$('#iN').value, extras_price: +$('#iX').value } }); for (const c of A.courts) await rpc('admin_court_price', { p_court: c.id, p_day: +document.querySelector(`[data-cd="${c.id}"]`).value, p_night: +document.querySelector(`[data-cn="${c.id}"]`).value }); await adminLoad(); busy(t, false, 'Guardar cambios'); toast('Cambios guardados. Ya se ven en la página de reservas.') }
+    else if (a === 'mpConnect') { if (!CFG.mpAppId) { toast('Falta configurar la aplicación de Mercado Pago.'); return } const st = await rpc('start_mp_connect', { p_venue: A.vid }); location.href = `https://auth.mercadopago.com/authorization?client_id=${encodeURIComponent(CFG.mpAppId)}&response_type=code&platform_id=mp&state=${st}&redirect_uri=${encodeURIComponent(CFG.url + '/functions/v1/mp-oauth')}` }
+  } catch (er) { toast(errMsg(er)); busy(t, false) }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!SH) return;
+  if (t.name === 'pwhat') { SH.all = t.value === 'total'; refreshBook() }
+  if (t.name === 'pwho') { SH.split = t.value === 'split'; $('#bCnt').hidden = !SH.split; refreshBook() }
+  if (t.id === 'bX') { SH.extra = t.checked; refreshBook() }
+  if (t.id === 'bF') SH.fixed = t.checked;
+});
+document.addEventListener('input', e => { if (e.target.id === 'iS') $('#oS').textContent = e.target.value + '%' });
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (e.target.id === 'loginF') { const { error } = await sb.auth.signInWithPassword({ email: $('#aM').value.trim(), password: $('#aP').value }); if (error) $('#aE').textContent = errMsg(error); else adminPage() }
+  if (e.target.id === 'claimF') { try { await rpc('claim_admin', { p_slug: SLUG, p_code: $('#aC').value }); adminPage() } catch (er) { $('#aE').textContent = errMsg(er) } }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) close() });
+
+/* ---------- Arranque ---------- */
+(async () => {
+  V = await rpc('venue_public', { p_slug: SLUG }).catch(() => null);
+  if (!V) { $('#hTitle').textContent = 'Predio no encontrado'; $('#view').innerHTML = '<p class="loading">Revisá el link.</p>'; return }
+  if (!V.courts.some(c => c.kind === S.kind)) S.kind = V.courts[0]?.kind || 'f5';
+  A.kind = S.kind;
+  $('#hTitle').textContent = V.name; $('#hSub').textContent = `${[...new Set(V.courts.map(c => KIND[c.kind]))].join(' y ')} · ${V.area}`;
+  document.title = `${V.name} · Turnos`;
+  $('#foot').textContent = V.pay_mode === 'test' ? 'Modo prueba: los pagos se simulan.' : 'Los pagos se hacen con Mercado Pago y entran directo en la cuenta del predio.';
+  if (new Date().getHours() >= 23) S.day = 1;
+  const pend = ls.get('tz-pending', null), back = Q.get('pago');
+  if (back) { ls.set('tz-pending', null); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]pago=[^&]*/, '').replace(/^&/, '?')) }
+  if (Q.get('admin')) return adminPage();
+  if (Q.get('p')) { await matchPage(Q.get('p'), back === 'ok' ? 'Pago recibido. En unos segundos aparece tu nombre.' : back === 'error' ? 'El pago no se completó. Podés probar de nuevo.' : back === 'pendiente' ? 'Tu pago quedó pendiente. Cuando se acredite, aparece tu nombre.' : ''); return }
+  await venuePage();
+  if (back === 'ok' && pend?.ctx?.kind === 'book') { toast('Pago recibido. Confirmando tu reserva…'); setTimeout(() => done(pend.ctx), 2500) }
+  else if (back === 'error') toast('El pago no se completó. Podés probar de nuevo.');
+})();
+}
+</script>
+</body>
+</html>

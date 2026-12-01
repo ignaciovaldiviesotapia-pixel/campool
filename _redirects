@@ -1,0 +1,4 @@
+# El código fuente vive en el repo pero no se publica en la web
+/supabase/*      /404.html  404!
+/turnazo-src/*   /404.html  404!
+/README.md       /404.html  404!

@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Potrero Norte · Turnos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the booking page of a real neighbourhood five-a-side venue in zona norte — plain, quick, trustworthy.
+   IDEA: the mowed synthetic pitch and the court board at the front desk.
+   PICTURE: the live court × hour board is the picture; administration lives behind a code in the corner.
+   COLOUR and TYPE: turf green dominant, ink, tennis-ball yellow accent; Barlow Condensed numerals + Inter.
+   LAYOUT: striped turf header with the venue, one calm column for players; the admin panel replaces it after the code. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6f2,#0b1410);--card:light-dark(#fff,#13211a);--ink:light-dark(#0e1f16,#e6f2ea);--mute:light-dark(#5a6b61,#93a89b);
+--line:light-dark(#dfe7e1,#24372c);--turf:#12663a;--turf2:#0f5a33;--ball:#d6f23b;--ballink:#1d2600;--blue:light-dark(#1d58c9,#7aa5ff);
+--free:light-dark(#eaf6ee,#11301f);--freeink:light-dark(#0f5a33,#8fe0ae);--taken:light-dark(#eceeed,#1b2620);--red:light-dark(#c2361f,#ff8a73);--bk:light-dark(#d5eadc,#1c3d2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num,.gt,.t{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.top{background:repeating-linear-gradient(90deg,var(--turf) 0 56px,var(--turf2) 56px 112px);color:#fff;padding:14px max(4vw,14px) 58px;position:relative}
+.top::after{content:"";position:absolute;left:max(4vw,14px);right:max(4vw,14px);bottom:26px;border-top:2px solid rgba(255,255,255,.5)}
+.bar1{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;opacity:.95}
+.adm{min-height:36px;border-radius:99px;border:1.5px solid rgba(255,255,255,.6);background:rgba(0,0,0,.15);color:#fff;font-size:13px;font-weight:600;padding:0 12px;display:flex;align-items:center;gap:6px}
+.top h1{font-size:clamp(34px,6vw,48px);margin-top:14px}
+.top p{margin:6px 0 0;opacity:.92;font-size:15px}
+.wrap{max-width:820px;margin:-34px auto 0;padding:0 max(4vw,14px) 30px;position:relative;z-index:2}
+.wrap.wide{max-width:1040px}
+.app{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 10px 30px rgba(10,40,20,.08)}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.ph h2{font-size:30px}.sub{color:var(--mute);font-size:14px}
+.tag{font-size:13px;font-weight:600;border-radius:99px;padding:3px 10px;background:var(--free);color:var(--freeink)}
+.row{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chip{flex:none;min-height:44px;padding:0 18px;border-radius:99px;border:1.5px solid var(--line);background:transparent;font-weight:600}
+.chip[aria-pressed=true]{background:var(--turf);border-color:var(--turf);color:#fff}
+.day{flex:none;width:60px;min-height:60px;border-radius:14px;border:1.5px solid var(--line);background:transparent;display:grid;place-items:center;padding:6px 0;line-height:1.1}
+.day b{font-family:"Barlow Condensed",Inter,sans-serif;font-size:24px}.day span{font-size:13px;color:var(--mute)}
+.day[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}.day[aria-pressed=true] span{color:inherit;opacity:.75}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 0 8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-1px}
+.g{display:grid;gap:6px;border:2px solid var(--turf);border-radius:14px;padding:8px}
+.gh{font-size:13px;font-weight:700;text-align:center;color:var(--mute);padding:2px 0}
+.gt{font-size:20px;display:flex;align-items:center;white-space:nowrap}
+.cell{min-height:50px;border-radius:10px;border:0;padding:4px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;line-height:1.15;transition:transform .15s;text-align:center}
+.cell b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.free{background:var(--free);color:var(--freeink)}.free:hover{transform:translateY(-2px)}
+.taken{background:repeating-linear-gradient(135deg,var(--taken) 0 8px,transparent 8px 14px),var(--taken);color:var(--mute)}
+.taken.wl{outline:2px dashed var(--blue);outline-offset:-2px;color:var(--blue)}
+.mine{background:var(--turf);color:#fff}
+.past{background:transparent;color:var(--line);cursor:default}
+.bl{background:repeating-linear-gradient(45deg,var(--taken) 0 6px,var(--card) 6px 12px);color:var(--mute);border:1.5px solid var(--line)}
+.af{background:transparent;border:1.5px dashed var(--line);color:var(--mute)}
+.ab{background:var(--bk);color:var(--ink)}.ab.warn{background:var(--ball);color:var(--ballink)}.ab.ok{background:var(--turf);color:#fff}
+.pop{animation:pop .6s}
+@keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+h3{font-size:22px;margin:22px 0 8px}
+.list{display:grid;gap:8px}
+.item{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;flex-wrap:wrap}
+.item .t{font-size:26px;min-width:58px}
+.item .d{flex:1 1 160px;font-size:14px}.item .d b{display:block;font-size:15px}
+.item .d span{color:var(--mute)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--turf);color:#fff;font-weight:600;white-space:nowrap}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.btn.alt{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.y{background:var(--ball);color:var(--ballink)}
+.btn.r{background:var(--red);color:#fff}
+.btn.w{width:100%;min-height:52px;font-size:17px}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.oa{display:flex;gap:6px;flex-wrap:wrap}
+.empty{color:var(--mute);font-size:14px;border:1.5px dashed var(--line);border-radius:14px;padding:14px;text-align:center}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px;font-size:14px}
+.info div{border:1px solid var(--line);border-radius:12px;padding:8px 12px}.info b{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+.kpi{border-radius:16px;padding:12px 14px;background:var(--free)}
+.kpi:nth-child(2){background:var(--ball);color:var(--ballink)}
+.kpi .num{font-size:clamp(28px,4vw,36px)}.kpi span{font-size:13px;display:block;opacity:.85}
+.bar{height:8px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--turf);transition:width .4s}
+.tabs{display:flex;gap:4px;margin-top:14px;border-bottom:1.5px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;border:0;background:none;min-height:44px;padding:0 12px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1.5px}
+.tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--turf)}
+.tabs .n{background:var(--red);color:#fff;border-radius:99px;font-size:11px;padding:1px 6px;margin-left:4px}
+.st{font-size:12px;font-weight:700;border-radius:99px;padding:2px 8px;white-space:nowrap;display:inline-block;margin-top:3px}
+.st.ok{background:var(--free);color:var(--freeink)}.st.op{background:var(--ball);color:var(--ballink)}.st.no{background:var(--taken);color:var(--red)}.st.fx{background:var(--blue);color:#fff}.st.tel{background:var(--taken);color:var(--ink)}
+.feed{display:grid;gap:6px;font-size:14px;margin-top:6px}
+.feed div{display:flex;gap:8px;border-left:3px solid var(--line);padding:2px 0 2px 10px}
+.feed div.new{border-color:var(--ball)}
+.feed time{color:var(--mute);white-space:nowrap}
+.set{display:grid;gap:14px;margin-top:14px}
+.set label,.f label{display:grid;gap:6px;font-weight:600;font-size:15px}
+.set label span{font-weight:400;color:var(--mute);font-size:13px}
+input[type=number],input[type=tel],input[type=text],input[type=password],select{min-height:46px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-size:16px;width:100%}
+input[type=range]{width:100%;accent-color:var(--turf);min-height:32px}
+.pr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;font-size:14px}
+.note{font-size:13px;color:var(--mute)}
+.err{color:var(--red);font-size:14px;font-weight:600}
+.spb{flex-basis:100%;display:grid;gap:8px;border-top:1px dashed var(--line);padding-top:10px}.spb .bar{margin:0}
+.spt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}.spt span{color:var(--mute)}
+.pp{display:flex;flex-wrap:wrap;gap:5px}.pp span{font-size:12px;font-weight:600;border-radius:99px;padding:3px 9px;background:var(--taken);color:var(--mute)}.pp span.ok{background:var(--free);color:var(--freeink)}
+#sheet{position:fixed;inset:0;z-index:20;display:grid;align-items:end;justify-items:center}
+.scrim{position:absolute;inset:0;background:rgba(5,20,10,.5)}
+.panel{position:relative;width:min(520px,100%);max-height:92vh;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:20px 18px 24px;animation:up .25s ease-out}
+@media(min-width:700px){#sheet{align-items:center}.panel{border-radius:22px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.panel h2{font-size:30px;margin-bottom:4px;padding-right:48px}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:var(--taken);font-size:20px}
+.hold{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;background:var(--ball);color:var(--ballink);border-radius:99px;padding:3px 10px}
+.sum{display:grid;gap:6px;margin:14px 0;padding:14px;border-radius:14px;background:var(--free)}
+.sum div{display:flex;justify-content:space-between;gap:10px}.sum b{white-space:nowrap}
+.sum .big{font-family:"Barlow Condensed",Inter,sans-serif;font-size:30px}
+.f{display:grid;gap:12px;margin:12px 0}
+.tg{display:flex!important;justify-content:space-between;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px}
+.q{display:grid;gap:10px;border:1.5px solid var(--line);border-radius:14px;padding:12px}.q>b{font-size:16px}
+.qp{display:flex;gap:8px;flex-wrap:wrap}.qp .chip{min-width:60px;font-size:18px}
+.tg input{width:22px;height:22px;accent-color:var(--turf);flex:none}
+.step{display:flex;align-items:center;gap:10px}.step button{width:40px;height:40px;border-radius:10px;border:1.5px solid var(--line);background:none;font-size:20px}
+.pm{display:grid;gap:8px}
+.pm label{display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:12px;min-height:48px;font-weight:500}
+.pm input{accent-color:var(--turf);width:20px;height:20px;flex:none}
+.ticket{border-radius:18px;background:var(--turf);color:#fff;padding:18px;position:relative;overflow:hidden;margin:10px 0}
+.ticket::before{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border:2px solid rgba(255,255,255,.35);border-radius:50%}
+.ticket .num{font-size:52px}.ticket .code{display:inline-block;margin-top:8px;background:var(--ball);color:var(--ballink);font-weight:700;border-radius:8px;padding:4px 10px;letter-spacing:1px}
+.links{display:grid;gap:4px;font-size:14px;background:var(--taken);border-radius:12px;padding:10px 12px;margin:8px 0;overflow-wrap:anywhere}
+.acts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:10px}
+.otp{letter-spacing:8px;text-align:center;font-size:24px!important;font-weight:700}
+.spin{width:46px;height:46px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--turf);animation:sp .8s linear infinite;margin:26px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140px);background:var(--ink);color:var(--card);padding:12px 18px;border-radius:14px;font-weight:600;font-size:15px;z-index:30;transition:transform .3s;max-width:92vw;text-align:center}
+#toast.on{transform:translate(-50%,0)}
+.foot{font-size:13px;color:var(--mute);text-align:center;padding:0 16px 30px;max-width:720px;margin:0 auto}
+@media(max-width:420px){.app{padding:14px 12px}.cell b{font-size:14px}.gt{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar1">
+    <div class="logo"><svg width="22" height="22" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="#d6f23b"/><path d="M5 11c6 3 6 9 0 12M29 11c-6 3-6 9 0 12" stroke="#12663a" stroke-width="2.6" fill="none"/></svg>Turnos online</div>
+    <button class="adm" id="admBtn" data-a="admin"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Administración</span></button>
+  </div>
+  <h1 id="hTitle">Potrero Norte</h1>
+  <p id="hSub">Fútbol 5 y fútbol 8 · Munro, Vicente López · Predio de ejemplo</p>
+</header>
+<main class="wrap" id="wrap">
+  <section class="app" id="pl" aria-label="Reservar cancha">
+    <div class="ph"><div><h2>Reservá tu cancha</h2><div class="sub" id="who"></div></div><span class="tag" id="senaTag"></span></div>
+    <div class="row" id="sp" role="group" aria-label="Tipo de cancha"></div>
+    <div class="row" id="days" role="group" aria-label="Día"></div>
+    <div class="legend"><span><i style="background:var(--free)"></i>Libre</span><span><i style="background:var(--taken)"></i>Ocupado (tocá y te avisamos si se libera)</span><span><i style="background:var(--turf)"></i>Tu turno</span></div>
+    <div class="g" id="grid"></div>
+    <h3>Mis turnos</h3>
+    <div class="list" id="mine"></div>
+    <div class="info">
+      <div><b>Horario</b>Todos los días de 10 a 1 h</div>
+      <div><b>Canchas</b>3 de fútbol 5 (una techada) y 2 de fútbol 8, sintético</div>
+      <div><b>En el predio</b>Vestuarios, buffet y estacionamiento</div>
+    </div>
+  </section>
+  <section class="app" id="adm" aria-label="Administración" hidden>
+    <div class="ph"><div><h2>Administración</h2><div class="sub">Potrero Norte · solo personal del predio</div></div><span class="tag" id="admDate"></span></div>
+    <div class="kpis" id="kpi"></div>
+    <div class="tabs" role="group" aria-label="Secciones">
+      <button data-ot="hoy" aria-pressed="true">Agenda de hoy</button>
+      <button data-ot="grilla" aria-pressed="false">Grilla y reservas</button>
+      <button data-ot="fijos" aria-pressed="false">Turnos fijos<span class="n" id="reqN"></span></button>
+      <button data-ot="ajustes" aria-pressed="false">Precios y reglas</button>
+    </div>
+    <div id="obody"></div>
+    <h3>Movimientos</h3>
+    <div class="feed" id="feed"></div>
+  </section>
+</main>
+<p class="foot">Demo con datos de ejemplo: los pagos son simulados. En la versión real, cada uno paga con Mercado Pago y la plata entra directo en la cuenta del predio.</p>
+<div id="sheet" hidden><div class="scrim" data-a="close"></div><div class="panel" role="dialog" aria-modal="true" id="panel"></div></div>
+<div id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(n).toLocaleString('es-AR');
+const fmt=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const ADMIN_CODE='FUTBOL2026';
+const SP={f5:{n:'Fútbol 5',c:['Cancha 1','Cancha 2','Cancha 3 (techada)'],p:[70000,95000],pl:10},
+ f8:{n:'Fútbol 8',c:['Cancha 4','Cancha 5'],p:[120000,160000],pl:16}};
+const CFG={sena:30,cancel:24,night:18,hold:10,payBy:3};
+const FEE=300; // cargo de servicio por pago: lo paga el jugador y va a la cuenta de la plataforma
+const DN=['dom','lun','mar','mié','jue','vie','sáb'],DL=['domingos','lunes','martes','miércoles','jueves','viernes','sábados'];
+const NAMES=['Nico','Facu','Juli','Tomi','Agus','Lucas','Santi','Fran','Mati','Joaco','Lauti','Bruno','Valen','Gonza','Pato','Leo','Maxi','Seba','Fede','Rami'];
+const SUR=['Gómez','Fernández','López','Díaz','Martínez','Pérez','Romero','Sosa','Álvarez','Ruiz','Acosta','Medina'];
+const NOW=new Date(),nowMin=NOW.getHours()*60+NOW.getMinutes();
+const dateOf=d=>{const x=new Date(NOW);x.setDate(x.getDate()+d);return x};
+const dayName=d=>d===0?'Hoy':d===1?'Mañana':DN[dateOf(d).getDay()]+' '+dateOf(d).getDate();
+const SLOTS=[];for(let m=600;m<=1440;m+=60)SLOTS.push(m);
+const isNight=m=>m>=CFG.night*60;
+const price=(k,m)=>SP[k].p[isNight(m)?1:0];
+const sena=t=>Math.round(t*CFG.sena/100/100)*100;
+const hrsTo=(d,m)=>(d*1440+m-nowMin)/60;
+const key=(k,c,d,m)=>k+'|'+c+'|'+d+'|'+m;
+const QP={f5:[10,11,12],f8:[16,17,18]};
+const closed=b=>b.closed||b.cut<=nowMin;
+const cutTxt=b=>{const t=b.cut;if(t>=b.d*1440+b.m)return 'el arranque del partido';const d=Math.floor(t/1440),m=((t%1440)+1440)%1440;return `${dayName(d).toLowerCase()} a las ${fmt(m)}`};
+const okN=b=>b.sp.parts.filter(p=>p.ok).length;
+let seed=23;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const phone=()=>'11 '+(1e3+Math.floor(rnd()*8999))+'-'+(1e3+Math.floor(rnd()*8999));
+const BK=new Map(),BL={},WL={},FEED=[],REQ=[];let uid=1;
+for(let d=0;d<7;d++){const wk=[0,6].includes(dateOf(d).getDay());for(const k in SP)SP[k].c.forEach((_,c)=>SLOTS.forEach(m=>{
+  const p=m>=1140&&m<1440?.8:m===1440?.35:(wk?.5:(m<1080?.18:.45));if(rnd()>p)return;
+  const t=price(k,m),past=d===0&&m+60<=nowMin,tel=rnd()<.25;
+  const b={id:uid++,k,c,d,m,name:pick(NAMES)+' '+pick(SUR),tel:phone(),total:t,paid:tel?(rnd()<.5?0:sena(t)):sena(t),src:tel?'tel':'app',fixed:rnd()<.12,arr:past,rest:past,ns:false,mine:false};
+  b.how=b.src==='app'?'Mercado Pago':b.paid?'Seña en efectivo':'Sin seña';
+  if(!past&&b.src==='app'&&rnd()<.4){const n=SP[k].pl,al=rnd()<.5,amt=Math.round((al?t:sena(t))/n/100)*100,ok=2+Math.floor(rnd()*(n-1));b.sp={n,amt,all:al,parts:Array.from({length:n},(_,i)=>({who:i<ok?NAMES[(i*7+b.id)%NAMES.length]:'',ok:i<ok}))};b.paid=amt*ok;b.cut=b.d*1440+m-CFG.payBy*60;if(al&&ok===n)b.rest=true}
+  BK.set(key(k,c,d,m),b);
+  if(m>=1140&&rnd()<.3)WL[key(k,c,d,m)]={n:1+Math.floor(rnd()*3),me:false};
+}))}
+{const d6=[1,2,3,4,5,6].find(d=>dateOf(d).getDay()===6)||5;[600,660,720].forEach(m=>{BK.delete(key('f8',1,d6,m));BL[key('f8',1,d6,m)]='Torneo'});BK.delete(key('f5',1,2,900));BL[key('f5',1,2,900)]='Mantenimiento'}
+REQ.push({id:uid++,name:'Pato Romero',k:'f5',c:0,dow:3,m:1260,st:'pend'},{id:uid++,name:'Seba Acosta',k:'f8',c:0,dow:5,m:1320,st:'pend'});
+[['hace 3 min','Nueva reserva por la web · Cancha 2 · 21:00 · seña $28.500'],['hace 9 min','Fede pagó su parte · $9.500 · 7/10 · Cancha 1 22:00'],['hace 25 min','Cancelación con más de 24 h · Cancha 4 · se devolvió lo pagado'],['hace 1 h','Reserva por teléfono cargada · Cancha 3 · 20:00 · sin seña']].forEach(([t,x])=>FEED.push({t,x,n:false}));
+const S={k:'f5',d:0,view:'pl'},A={tab:'hoy',k:'f5',d:0};let SH=null,USER=null,holdT=null,admOK=false,tries=0;
+try{USER=JSON.parse(localStorage.getItem('pn-user')||'null')}catch(e){}
+if(nowMin>=22*60){S.d=1;A.d=1}
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),3400)}
+function log(x){FEED.unshift({t:'recién',x,n:true});FEED.length=Math.min(FEED.length,9)}
+const chips=(k,a)=>Object.entries(SP).map(([kk,s])=>`<button class="chip" data-a="${a}" data-k="${kk}" aria-pressed="${k===kk}">${s.n}</button>`).join('');
+const days=(d,a)=>[0,1,2,3,4,5,6].map(i=>`<button class="day" data-a="${a}" data-d="${i}" aria-pressed="${d===i}"><span>${i===0?'Hoy':i===1?'Mañ':DN[dateOf(i).getDay()]}</span><b>${dateOf(i).getDate()}</b></button>`).join('');
+const nm=b=>b.mine?USER.name:b.name;
+
+function gridHTML(k,d,mode,fresh){
+  const s=SP[k];let h='<div></div>'+s.c.map(c=>`<div class="gh">${c}</div>`).join('');
+  for(const m of SLOTS){
+    h+=`<div class="gt">${fmt(m)}</div>`;
+    s.c.forEach((_,c)=>{
+      const kk=key(k,c,d,m),b=BK.get(kk),w=WL[kk],bl=BL[kk],pop=fresh===kk?' pop':'',past=d===0&&m<=nowMin+15;
+      if(mode==='pl'){
+        if(past)h+=`<button class="cell past" disabled aria-label="Horario pasado">–</button>`;
+        else if(bl)h+=`<button class="cell bl" data-a="blk" data-why="${esc(bl)}"><b>No disponible</b></button>`;
+        else if(b&&b.mine)h+=`<button class="cell mine${pop}" data-a="cancel" data-id="${b.id}"><b>Tu turno</b>${b.sp?okN(b)+'/'+b.sp.n+' pagaron':'Señado'}</button>`;
+        else if(b)h+=`<button class="cell taken${w&&w.me?' wl':''}" data-a="wait" data-kk="${kk}"><b>Ocupado</b>${w&&w.me?'Te avisamos':'Avisame'}</button>`;
+        else h+=`<button class="cell free" data-a="book" data-c="${c}" data-m="${m}"><b>${money(price(k,m))}</b>${isNight(m)?'con luz':'libre'}</button>`;
+      }else{
+        if(bl)h+=`<button class="cell bl" data-a="unblk" data-kk="${kk}"><b>${esc(bl)}</b>Tocá para liberar</button>`;
+        else if(b){const due=b.total-b.paid,cls=b.ns?'':b.rest?' ok':(b.paid?'':' warn');
+          h+=`<button class="cell ab${cls}${pop}" data-a="det" data-id="${b.id}"><b>${esc(nm(b).split(' ')[0])}</b>${b.ns?'No vino':b.rest?'Pagado':b.sp?okN(b)+'/'+b.sp.n+' pagaron':b.paid?'Debe '+money(due):'Sin seña'}</button>`}
+        else if(past)h+=`<button class="cell past" disabled>–</button>`;
+        else h+=`<button class="cell af" data-a="manual" data-c="${c}" data-m="${m}"><b>Libre</b>${money(price(k,m))}</button>`;
+      }
+    });
+  }
+  return h;
+}
+function setGrid(el,k,html){el.style.gridTemplateColumns=`58px repeat(${SP[k].c.length},minmax(0,1fr))`;el.innerHTML=html}
+
+function renderPlayer(fresh){
+  $('#senaTag').textContent='Seña '+CFG.sena+'% · cancelás sin cargo hasta '+CFG.cancel+' h antes';
+  $('#who').innerHTML=USER?`Entraste como ${esc(USER.name)} · <button class="btn alt sm" data-a="logout" style="min-height:28px;padding:0 8px">Salir</button>`:'Elegí cancha, día y horario. Pagás la seña y queda confirmado.';
+  $('#sp').innerHTML=chips(S.k,'sp');$('#days').innerHTML=days(S.d,'day');
+  setGrid($('#grid'),S.k,gridHTML(S.k,S.d,'pl',fresh));
+  const mn=[...BK.values()].filter(b=>b.mine).sort((a,b)=>a.d*1440+a.m-(b.d*1440+b.m));
+  $('#mine').innerHTML=mn.length?mn.map(b=>`<div class="item"><div class="t">${fmt(b.m)}</div><div class="d"><b>${SP[b.k].n} · ${dayName(b.d)}</b><span>${SP[b.k].c[b.c]} · ${b.sp?(b.sp.all?'cancha':'seña')+' dividida entre '+b.sp.n+' · '+money(b.sp.amt)+' c/u':(b.paid>=b.total-(b.extra?5000:0)?'cancha':'seña')+' '+money(b.paid)+' pagada'}${b.rest?' · no se paga nada en el predio':' · resto '+money(b.total-b.paid)+' en el predio'}${b.extra?' · con pecheras y pelota':''}</span>${b.fixedReq?`<br><span class="st ${b.fixed?'fx':'op'}">${b.fixed?'Turno fijo los '+DL[dateOf(b.d).getDay()]:'Turno fijo: esperando que lo confirme el predio'}</span>`:''}</div><button class="btn alt sm" data-a="cancel" data-id="${b.id}">Cancelar</button>${b.sp?spBox(b):''}</div>`).join(''):'<div class="empty">Todavía no tenés turnos. Tocá un horario verde.</div>';
+}
+const mlink=b=>`potreronorte.turnazo.app/partido/PN${4800+b.id}`;
+const invite=b=>`Fútbol ${b.k==='f5'?'5':'8'} el ${dayName(b.d).toLowerCase()} a las ${fmt(b.m)} en Potrero Norte (${SP[b.k].c[b.c]}). Cada uno paga ${money(b.sp.amt+FEE)}. Entrá, elegí un lugar libre, poné tu nombre y pagá: ${mlink(b)}`;
+const remind=b=>`Quedan ${b.sp.n-okN(b)} lugares libres para el fútbol del ${dayName(b.d).toLowerCase()} a las ${fmt(b.m)} (${money(b.sp.amt+FEE)} cada uno). Se puede pagar hasta el ${cutTxt(b)}. Tomá el tuyo acá: ${mlink(b)}`;
+function spBox(b){
+  const o=okN(b),n=b.sp.n,pend=n-o,cl=closed(b),left=b.sp.parts.some(p=>!p.ok&&p.left);
+  return `<div class="spb"><div class="spt"><b>${o} de ${n} pagaron</b><span>${money(o*b.sp.amt)} de ${money(b.sp.amt*n)} ${b.sp.all?'(cancha completa)':'(seña)'}</span></div><div class="bar"><i style="width:${o/n*100}%"></i></div>
+  <div class="pp">${b.sp.parts.map(p=>`<span class="${p.ok?'ok':''}">${p.ok?esc(p.who):p.left?'Libre · se bajó '+esc(p.left.split(' ')[0]):'Lugar libre'}</span>`).join('')}</div>
+  ${!pend?`<span class="note">¡Pagaron todos!${b.sp.all?' No hay nada que pagar en el predio.':''}</span>`
+   :cl?`<span class="note"><b>Cerró el pago online.</b> Faltan ${pend} (${money(pend*b.sp.amt)}) y se pagan en el predio.</span>`
+   :`<span class="note">Tienen hasta el ${cutTxt(b)} para pagar. Antes del cierre le recordamos al grupo.</span><div class="oa"><button class="btn sm" data-a="match" data-id="${b.id}">Ver el link del partido</button><a class="btn y sm" href="https://wa.me/?text=${encodeURIComponent(remind(b))}" target="_blank" rel="noopener">${left?'Avisar que hay lugar libre':'Recordar al grupo'}</a><button class="btn alt sm" data-a="cover" data-id="${b.id}">Pagar yo lo que falta (${money(pend*b.sp.amt)})</button></div><button class="btn alt sm" style="justify-self:start" data-a="simClose" data-id="${b.id}">Demo: ver qué pasa cuando cierra el plazo</button>`}</div>`;
+}
+function fill(b,p,who){p.ok=true;p.who=who;
+  if(p.left){log(`Se le devolvieron ${money(b.sp.amt)} a ${p.left}: ${who} tomó su lugar`);if(S.view==='pl'&&$('#sheet').hidden)toast(`${who.split(' ')[0]} tomó el lugar de ${p.left.split(' ')[0]}. Le devolvimos su plata.`);delete p.left}
+  else b.paid+=b.sp.amt;
+  if(b.sp.all&&okN(b)===b.sp.n)b.rest=true}
+function simPay(b){if(b.sim)return;b.sim=true;const used=new Set([USER.name.split(' ')[0]]);const tm=setInterval(()=>{
+  const pend=b.sp.parts.filter(p=>!p.ok);
+  if(![...BK.values()].includes(b)||pend.length<=2||closed(b)){clearInterval(tm);b.sim=false;return}
+  let w,g=0;do{w=NAMES[Math.floor(Math.random()*NAMES.length)]}while(used.has(w)&&++g<40);used.add(w);
+  const p=pend.find(x=>x.left)||pend[0],had=!!p.left;fill(b,p,w+' '+SUR[Math.floor(Math.random()*SUR.length)]);
+  log(`${p.who} tomó un lugar y pagó · ${money(b.sp.amt)} · ${okN(b)}/${b.sp.n} · ${SP[b.k].c[b.c]} ${fmt(b.m)}`);
+  render();if(!had&&$('#sheet').hidden&&S.view==='pl')toast(`${p.who} pagó su lugar (${okN(b)}/${b.sp.n})`);
+},2600)}
+
+function renderAdmin(fresh){
+  $('#admDate').textContent='Hoy '+NOW.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
+  const today=[...BK.values()].filter(b=>b.d===0);
+  let slots=0;for(const k in SP)slots+=SP[k].c.length*SLOTS.length;
+  const occ=Math.round(today.length/slots*100),online=today.filter(b=>b.src==='app').reduce((a,b)=>a+b.paid,0);
+  const due=today.filter(b=>!b.rest&&!b.ns).reduce((a,b)=>a+b.total-b.paid,0),wait=Object.values(WL).reduce((a,w)=>a+w.n,0);
+  $('#kpi').innerHTML=`<div class="kpi"><div class="num">${occ}%</div><span>Ocupación de hoy</span><div class="bar"><i style="width:${occ}%"></i></div></div>
+  <div class="kpi"><div class="num">${money(online)}</div><span>Cobrado online hoy</span></div>
+  <div class="kpi"><div class="num">${money(due)}</div><span>Falta cobrar hoy en el predio</span></div>
+  <div class="kpi"><div class="num">${wait}</div><span>En lista de espera esta semana</span></div>`;
+  const pend=REQ.filter(r=>r.st==='pend').length;$('#reqN').textContent=pend||'';$('#reqN').hidden=!pend;
+  document.querySelectorAll('[data-ot]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ot===A.tab));
+  const ob=$('#obody');
+  if(A.tab==='hoy'){
+    const up=today.filter(b=>b.m+60>nowMin-60).sort((a,b)=>a.m-b.m||a.k.localeCompare(b.k)).slice(0,10);
+    ob.innerHTML='<div class="list" style="margin-top:12px">'+(up.length?up.map(b=>{
+      const st=b.ns?'<span class="st no">No vino · seña retenida</span>':b.rest?'<span class="st ok">Pagado completo</span>':b.sp?(closed(b)&&okN(b)<b.sp.n?`<span class="st no">Cerró el pago online · faltan ${b.sp.n-okN(b)}</span>`:`<span class="st op">${okN(b)}/${b.sp.n} pagaron online</span>`):b.paid?`<span class="st ok">${b.how}</span>`:'<span class="st no">Sin seña</span>';
+      const acts=b.rest||b.ns?'':`<div class="oa"><button class="btn sm" data-a="cobrar" data-id="${b.id}">Cobrar ${money(b.total-b.paid)}</button><button class="btn alt sm" data-a="noshow" data-id="${b.id}">No vino</button></div>`;
+      return `<div class="item"><div class="t">${fmt(b.m)}</div><div class="d"><b>${esc(nm(b))}</b><span>${SP[b.k].c[b.c]} · ${SP[b.k].n}</span><br>${st} ${b.src==='tel'?'<span class="st tel">Por teléfono</span>':''} ${b.fixed?'<span class="st fx">Fijo</span>':''}</div>${acts}</div>`}).join(''):'<div class="empty">No quedan turnos hoy.</div>')+'</div>';
+  }else if(A.tab==='grilla'){
+    ob.innerHTML=`<div class="row">${chips(A.k,'ak')}</div><div class="row">${days(A.d,'ad')}</div><p class="note" style="margin:6px 0 8px">Tocá un horario libre para cargar una reserva que te pidieron por teléfono o para bloquearlo. Tocá una reserva para ver el detalle.</p><div class="g" id="agrid"></div>`;
+    setGrid($('#agrid'),A.k,gridHTML(A.k,A.d,'adm',fresh));
+  }else if(A.tab==='fijos'){
+    const rq=REQ.filter(r=>r.st==='pend'),fx=[...BK.values()].filter(b=>b.fixed).sort((a,b)=>dateOf(a.d).getDay()-dateOf(b.d).getDay()||a.m-b.m).slice(0,8);
+    ob.innerHTML=`<h3>Pedidos para aprobar</h3><div class="list">${rq.map(r=>`<div class="item"><div class="t">${fmt(r.m)}</div><div class="d"><b>${esc(r.name)}</b><span>Quiere ${SP[r.k].c[r.c]} todos los ${DL[r.dow]}</span></div><div class="oa"><button class="btn sm" data-a="rqOk" data-id="${r.id}">Aprobar</button><button class="btn alt sm" data-a="rqNo" data-id="${r.id}">Rechazar</button></div></div>`).join('')||'<div class="empty">No hay pedidos pendientes.</div>'}</div>
+    <h3>Turnos fijos de la semana</h3><div class="list">${fx.map(b=>`<div class="item"><div class="t">${fmt(b.m)}</div><div class="d"><b>${esc(nm(b))} · ${DL[dateOf(b.d).getDay()]}</b><span>${SP[b.k].c[b.c]} · se reserva sola cada semana y se le pide la seña 3 días antes</span></div></div>`).join('')||'<div class="empty">Sin turnos fijos.</div>'}</div>`;
+  }else if(!ob.querySelector('.set')){
+    ob.innerHTML=`<div class="set">
+      <label>Seña para confirmar: <output id="oS">${CFG.sena}%</output><input type="range" min="0" max="100" step="5" value="${CFG.sena}" id="iS"><span>Con 0% se reserva sin pagar, pero vuelven los plantones.</span></label>
+      <label>Tiempo para pagar la seña<select id="iH">${[5,10,15,30].map(h=>`<option value="${h}"${h===CFG.hold?' selected':''}>${h} minutos; si no paga, se libera el horario</option>`).join('')}</select></label>
+      <label>Plazo para que cada jugador pague su lugar<select id="iP">${[1,2,3,6,12].map(h=>`<option value="${h}"${h===CFG.payBy?' selected':''}>hasta ${h} ${h>1?'horas':'hora'} antes del partido</option>`).join('')}</select><span>Lo que no se pagó online para ese momento se cobra en el predio.</span></label>
+      <label>Cancelación sin cargo hasta<select id="iC">${[6,12,24,48].map(h=>`<option value="${h}"${h===CFG.cancel?' selected':''}>${h} horas antes</option>`).join('')}</select></label>
+      <label>Precio con luz desde<select id="iN">${[17,18,19,20].map(h=>`<option value="${h}"${h===CFG.night?' selected':''}>las ${h}:00</option>`).join('')}</select></label>
+      <div><div class="pr note"><span>Precio por hora</span><span>De día</span><span>Con luz</span></div>${Object.entries(SP).map(([k,s])=>`<div class="pr" style="margin-top:6px"><b>${s.n}</b><input type="number" step="1000" min="0" data-pk="${k}" data-pi="0" value="${s.p[0]}" aria-label="${s.n} de día"><input type="number" step="1000" min="0" data-pk="${k}" data-pi="1" value="${s.p[1]}" aria-label="${s.n} con luz"></div>`).join('')}</div>
+      <p class="note">Los cambios se aplican al instante en la página de reservas. Las reservas ya hechas mantienen su precio.</p></div>`;
+  }
+  $('#feed').innerHTML=FEED.map(f=>`<div class="${f.n?'new':''}"><time>${f.t}</time><span>${esc(f.x)}</span></div>`).join('');
+}
+function render(fresh){if(S.view==='pl')renderPlayer(fresh);else renderAdmin(fresh)}
+
+function sheet(h){clearInterval(holdT);$('#panel').innerHTML='<button class="x" data-a="close" aria-label="Cerrar">×</button>'+h;$('#sheet').hidden=false;const f=$('#panel').querySelector('input:not([type=checkbox]):not([type=radio]),.btn:not(.x)');if(f)f.focus()}
+function close(){clearInterval(holdT);$('#sheet').hidden=true;SH=null}
+function loginSheet(next){
+  SH={next};
+  sheet(`<h2>Ingresá con tu celular</h2><div class="note">Así el predio sabe quién reservó y te llegan los avisos por WhatsApp.</div>
+  <div class="f"><label>Nombre y apellido<input type="text" id="lN" autocomplete="name" placeholder="Ej: Nicolás Gómez"></label>
+  <label>Celular<input type="tel" id="lP" autocomplete="tel" inputmode="tel" placeholder="11 2345-6789"></label></div>
+  <div class="err" id="lE"></div><button class="btn w" data-a="sendCode">Mandarme el código por WhatsApp</button>`);
+}
+function bookSum(){
+  const t=price(SH.k,SH.m),sn=sena(t),n=SH.split?Math.max(2,SH.n):1,base=SH.all?t:sn;
+  SH.t=t;SH.sn=sn;SH.pay=SH.split?Math.ceil(base/n/100)*100:base;
+  return `<div><span>${SP[SH.k].c[SH.c]} · 1 hora${isNight(SH.m)?' · con luz':''}</span><b>${money(t)}</b></div>
+  <div><span>Seña (${CFG.sena}%)</span><b>${money(sn)}</b></div>
+  ${SH.split?`<div><span>${SH.all?'Cancha':'Seña'} ÷ ${n} jugadores</span><b>${money(SH.pay)} c/u</b></div>`:''}
+  <div><span>Resto, en el predio</span><b>${money(SH.all?0:t-sn)}${SH.extra?' + $5.000':''}</b></div>
+  <div><span>${SH.split?'Tu parte':SH.all?'La cancha':'La seña'} + cargo de servicio</span><b>${money(SH.pay)} + ${money(FEE)}</b></div>
+  <div><span>Pagás ahora</span><b class="big">${money(SH.pay+FEE)}</b></div>`;
+}
+function openBook(c,m){
+  SH={k:S.k,c,d:S.d,m,split:true,all:true,n:SP[S.k].pl,extra:false,fixed:false,end:Date.now()+CFG.hold*60000};
+  sheet(`<h2>${SP[S.k].n} · ${dayName(S.d)} ${fmt(m)}</h2><div class="note">${SP[S.k].c[c]} · de ${fmt(m)} a ${fmt(m+60)}</div><span class="hold" id="hold"></span>
+  <div class="f">
+   <div class="q"><b>1. ¿Qué pagan ahora?</b>
+    <div class="pm" role="radiogroup" aria-label="Qué pagan"><label><input type="radio" name="pwhat" value="total" checked><span>Toda la cancha<br><span class="note">En el predio no se paga nada</span></span></label><label><input type="radio" name="pwhat" value="sena"><span>Solo la seña (${CFG.sena}%)<br><span class="note">El resto se paga en el predio</span></span></label></div></div>
+   <div class="q"><b>2. ¿Quién paga?</b>
+    <div class="pm" role="radiogroup" aria-label="Quién paga"><label><input type="radio" name="pwho" value="split" checked><span>Cada uno su parte, con su link<br><span class="note">Mandás un link al grupo y cada uno paga lo suyo</span></span></label><label><input type="radio" name="pwho" value="solo"><span>Pago yo todo de una<br><span class="note">Después lo arreglan entre ustedes</span></span></label></div></div>
+   <div class="q" id="bCnt"><b>3. ¿Cuántos van a jugar?</b>
+    <div class="qp" id="bQ">${QP[S.k].map(v=>`<button class="chip" data-a="nq" data-v="${v}" aria-pressed="${v===SH.n}">${v}</button>`).join('')}</div>
+    <div class="step"><button data-a="n-" aria-label="Menos jugadores">−</button><b id="bNn">${SH.n}</b> en total, con vos<button data-a="n+" aria-label="Más jugadores">+</button></div>
+    <span class="note">Contá a los suplentes si también pagan. El precio se divide entre todos.</span></div>
+   <p class="note" id="bSAn" style="margin:0">Después te damos un solo link para el grupo: cada uno elige un lugar libre, pone su nombre y paga. Solo entra quien recibe el link.</p>
+   <label class="tg">Pecheras y pelota (+$5.000, se paga en el predio)<input type="checkbox" id="bX"></label>
+   <label class="tg">Pedir este horario fijo todas las semanas (lo confirma el predio)<input type="checkbox" id="bF"></label>
+  </div>
+  <div class="sum" id="bSum">${bookSum()}</div>
+  <p class="note">Si se cancela hasta ${CFG.cancel} h antes, a cada uno se le devuelve lo que pagó. Después, la seña queda para el predio.</p>
+  <button class="btn w" data-a="goPay" id="bPay">Pagar mi parte ${money(SH.pay+FEE)}</button>`);
+  const tick=()=>{const h=$('#hold');if(!h||!SH)return;const s=Math.max(0,Math.round((SH.end-Date.now())/1000));h.textContent=`Te guardamos el horario ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;if(!s){close();toast('Se liberó el horario porque pasó el tiempo para pagar')}};
+  tick();holdT=setInterval(tick,1000);
+}
+function refreshBook(){$('#bSum').innerHTML=bookSum();$('#bPay').textContent=(SH.split?'Pagar mi parte ':SH.all?'Pagar la cancha ':'Pagar la seña ')+money(SH.pay+FEE);$('#bNn').textContent=SH.n;document.querySelectorAll('#bQ .chip').forEach(c=>c.setAttribute('aria-pressed',+c.dataset.v===SH.n))}
+function payStep(amt,what,done){
+  SH={done};
+  sheet(`<h2>Pagar ${money(amt+FEE)}</h2><div class="note">${esc(what)}</div>
+  <div class="sum"><div><span>Para el predio</span><b>${money(amt)}</b></div><div><span>Cargo de servicio</span><b>${money(FEE)}</b></div><div><span>Total</span><b class="big">${money(amt+FEE)}</b></div></div>
+  <div class="pm" style="margin:12px 0" role="radiogroup" aria-label="Medio de pago"><label><input type="radio" name="pm" checked> Dinero en cuenta</label><label><input type="radio" name="pm"> Tarjeta de débito</label><label><input type="radio" name="pm"> Tarjeta de crédito</label></div>
+  <p class="note">Pago de prueba: no se cobra nada. En la versión real este paso abre Mercado Pago: lo del predio entra directo en su cuenta y el cargo de servicio va a la plataforma.</p>
+  <button class="btn w" data-a="confirmPay">Confirmar pago de prueba</button>`);
+}
+function ticket(b,extra){
+  const s=SP[b.k],code='PN-'+(4800+b.id),txt=`Reservé ${s.n} en Potrero Norte: ${dayName(b.d)} ${fmt(b.m)}, ${s.c[b.c]}. Código ${code}`;
+  sheet(`<h2>¡Cancha reservada!</h2>
+  <div class="ticket"><div>${s.n} · ${s.c[b.c]}</div><div class="num">${fmt(b.m)}</div><div>${dayName(b.d)} · pagaste ${money(b.sp?b.sp.amt:b.paid)}</div><span class="code">${code}</span></div>
+  ${extra||''}
+  <div class="acts">${b.sp?'':`<a class="btn y" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Avisar al grupo por WhatsApp</a>`}<button class="btn alt" data-a="close">Listo</button></div>
+  <p class="note">El día anterior te llega un recordatorio. En la entrada decí tu nombre o mostrá el código.</p>`);
+}
+function cancelSheet(b){
+  const h=hrsTo(b.d,b.m),ok=h>=CFG.cancel,w=WL[key(b.k,b.c,b.d,b.m)];SH={b};
+  sheet(`<h2>¿Cancelar el turno?</h2><div class="note">${SP[b.k].n} · ${dayName(b.d)} ${fmt(b.m)} · ${SP[b.k].c[b.c]}</div>
+  <div class="sum"><div><span>Faltan</span><b>${Math.floor(h)} h</b></div><div><span>${ok?(b.sp?'Se le devuelve a cada uno lo suyo':'Te devolvemos'):'La seña queda para el predio'}</span><b>${money(b.paid)}</b></div></div>
+  <p class="note">${ok?'Cancelás con más de '+CFG.cancel+' h, así que la devolución es automática.':'Faltan menos de '+CFG.cancel+' h. Si alguien del grupo puede ir, mejor pasale el turno.'}${w&&w.n?' Hay '+w.n+' en lista de espera para este horario: les avisamos apenas cancelás.':''}</p>
+  <div class="acts"><button class="btn r" data-a="doCancel">Sí, cancelar</button><button class="btn alt" data-a="close">Mejor no</button></div>`);
+}
+function matchSheet(b,msg){
+  SH={b};const o=okN(b),n=b.sp.n,cl=closed(b);
+  sheet(`<div class="note">${mlink(b)}</div><h2>Fútbol ${b.k==='f5'?'5':'8'} de ${esc(b.name.split(' ')[0])}</h2><div class="note">${dayName(b.d)} ${fmt(b.m)} a ${fmt(b.m+60)} · ${SP[b.k].c[b.c]} · Potrero Norte</div>
+  ${msg?`<p class="hold" style="background:var(--free);color:var(--freeink)">${esc(msg)}</p>`:''}
+  <div class="sum"><div><span>Juegan</span><b>${n}</b></div><div><span>Cada uno paga</span><b class="big">${money(b.sp.amt+FEE)}</b></div><div><span>Su parte + cargo de servicio</span><b>${money(b.sp.amt)} + ${money(FEE)}</b></div><div><span>${b.sp.all?'Con esto la cancha queda paga':'Es tu parte de la seña. El resto se paga en el predio'}</span><b>${o}/${n}</b></div><div class="bar" style="display:block"><i style="width:${o/n*100}%"></i></div></div>
+  <p class="note">${cl?'<b>Se cerró el pago online.</b> Los lugares que faltan se pagan en el predio.':'Se puede pagar hasta el '+cutTxt(b)+'. Si te bajás antes, tu lugar queda libre para otro.'}</p>
+  <div class="list">${b.sp.parts.map((p,i)=>p.ok?`<div class="item"><div class="t">${i+1}</div><div class="d"><b>${esc(p.who)}${p.me?' (vos)':''}</b><span>Pagó</span></div>${p.me&&!cl?`<button class="btn alt sm" data-a="drop" data-i="${i}">Me bajo</button>`:''}</div>`:`<div class="item"><div class="t">${i+1}</div><div class="d"><b>Lugar libre</b><span>${p.left?'Se bajó '+esc(p.left.split(' ')[0]):cl?'Se paga en el predio':'Tocá para quedártelo'}</span></div>${cl?'':`<button class="btn y sm" data-a="take" data-i="${i}">Tomar este lugar</button>`}</div>`).join('')}</div>
+  <p class="note">Esta página la ven solo los que tienen el link del organizador.</p>`);
+}
+function dropSheet(b,i){
+  SH={b,i};const org=b.name.split(' ')[0];
+  sheet(`<h2>¿Te bajás del partido?</h2><div class="note">Fútbol ${b.k==='f5'?'5':'8'} · ${dayName(b.d)} ${fmt(b.m)} · ${SP[b.k].c[b.c]}</div>
+  <div class="sum"><div><span>Tu lugar</span><b>Queda libre</b></div><div><span>Te devolvemos</span><b>${money(b.sp.amt)}</b></div></div>
+  <p class="note">La plata vuelve a tu cuenta apenas alguien toma tu lugar. Le avisamos a ${esc(org)} y al grupo que hay un lugar libre. Si nadie lo toma antes del cierre (${cutTxt(b)}), tu parte queda para pagar la cancha.</p>
+  <div class="acts"><button class="btn r" data-a="doDrop">Sí, me bajo</button><button class="btn alt" data-a="match" data-id="${b.id}">Mejor no</button></div>`);
+}
+function takeSheet(b,i){
+  SH={b,i};
+  sheet(`<h2>Lugar ${i+1}</h2><div class="note">Fútbol ${b.k==='f5'?'5':'8'} · ${dayName(b.d)} ${fmt(b.m)} · ${SP[b.k].c[b.c]}</div>
+  <div class="f"><label>Tu nombre y apellido<input type="text" id="tN" autocomplete="name" placeholder="Así te ven los demás"></label><label>Celular (para avisarte si cambia algo)<input type="tel" id="tP" inputmode="tel" placeholder="11 2345-6789"></label></div>
+  <div class="err" id="tE"></div><button class="btn w" data-a="takePay">Pagar ${money(b.sp.amt+FEE)}</button><p class="note">Incluye ${money(FEE)} de cargo de servicio.</p>`);
+}
+function detSheet(b){
+  SH={b};const due=b.total-b.paid;
+  sheet(`<h2>${esc(nm(b))}</h2><div class="note">${SP[b.k].c[b.c]} · ${dayName(b.d)} ${fmt(b.m)} · ${b.src==='tel'?'cargada por teléfono':'reservó por la web'}</div>
+  <div class="sum"><div><span>Celular</span><b>${esc(b.mine?USER.phone:b.tel)}</b></div><div><span>Precio</span><b>${money(b.total)}</b></div><div><span>${b.sp?okN(b)+' de '+b.sp.n+' pagaron online':esc(b.how)}</span><b>${money(b.paid)}</b></div><div><span>Falta cobrar</span><b>${money(b.rest?0:due)}</b></div></div>
+  ${b.sp?`<div class="note" style="margin-bottom:6px">Quiénes pagaron online:</div><div class="pp">${b.sp.parts.map(p=>`<span class="${p.ok?'ok':''}">${p.ok?esc(p.who):'Lugar libre'}</span>`).join('')}</div>`:''}
+  <div class="acts">${b.rest||b.ns?'':`<button class="btn" data-a="cobrar" data-id="${b.id}">Cobrar ${money(due)}</button><button class="btn alt" data-a="noshow" data-id="${b.id}">No vino</button>`}<button class="btn r" data-a="admCancel" data-id="${b.id}">Cancelar turno</button></div>`);
+}
+function manualSheet(c,m){
+  SH={k:A.k,c,d:A.d,m};
+  sheet(`<h2>${SP[A.k].c[c]} · ${dayName(A.d)} ${fmt(m)}</h2><div class="note">Reserva que te pidieron por teléfono o en persona</div>
+  <div class="f"><label>Nombre<input type="text" id="mN" placeholder="Ej: Leo Díaz"></label><label>Celular<input type="tel" id="mP" placeholder="11 2345-6789"></label>
+  <label>Pago<select id="mH"><option value="0">Sin seña</option><option value="1">Seña en efectivo (${money(sena(price(A.k,m)))})</option><option value="2">Seña por transferencia (${money(sena(price(A.k,m)))})</option><option value="3">Pagó todo (${money(price(A.k,m))})</option></select></label></div>
+  <div class="err" id="mE"></div>
+  <button class="btn w" data-a="saveManual">Guardar reserva</button>
+  <h3>O bloquear el horario</h3><div class="oa">${['Mantenimiento','Torneo','Evento privado'].map(x=>`<button class="btn alt sm" data-a="block" data-why="${x}">${x}</button>`).join('')}</div>`);
+}
+function adminLogin(){
+  sheet(`<h2>Administración</h2><div class="note">Solo para el personal del predio. Ingresá el código de acceso.</div>
+  <form id="admF" class="f"><label>Código<input type="password" id="aC" autocomplete="off" autocapitalize="characters"></label><div class="err" id="aE"></div><button class="btn w" type="submit">Entrar</button></form>`);
+}
+function setView(v){
+  S.view=v;$('#pl').hidden=v!=='pl';$('#adm').hidden=v!=='adm';$('#wrap').classList.toggle('wide',v==='adm');
+  $('#admBtn span').textContent=v==='adm'?'Salir de administración':'Administración';
+  $('#hSub').textContent=v==='adm'?'Panel del predio':'Fútbol 5 y fútbol 8 · Munro, Vicente López · Predio de ejemplo';
+  if(v==='adm'){$('#obody').innerHTML='';FEED.forEach(f=>f.n&&setTimeout(()=>{f.n=false},5000))}
+  render();scrollTo({top:0,behavior:'smooth'});
+}
+
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='admF')return;e.preventDefault();
+  if(tries>=5)return;
+  const v=$('#aC').value.trim().toUpperCase();
+  if(v===ADMIN_CODE){admOK=true;tries=0;close();setView('adm');toast('Entraste al panel del predio')}
+  else{tries++;$('#aE').textContent=tries>=5?'Demasiados intentos. Probá de nuevo más tarde.':'Código incorrecto.';$('#aC').value='';if(tries>=5)$('#admF button').disabled=true}
+});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a],[data-ot]');if(!t)return;
+  if(t.dataset.ot){A.tab=t.dataset.ot;$('#obody').innerHTML='';renderAdmin();return}
+  const a=t.dataset.a,id=+t.dataset.id,b=id?[...BK.values()].find(x=>x.id===id):null;
+  if(a==='admin'){if(S.view==='adm')setView('pl');else if(admOK)setView('adm');else adminLogin()}
+  else if(a==='sp'){S.k=t.dataset.k;renderPlayer()}
+  else if(a==='day'){S.d=+t.dataset.d;renderPlayer()}
+  else if(a==='ak'){A.k=t.dataset.k;renderAdmin()}
+  else if(a==='ad'){A.d=+t.dataset.d;renderAdmin()}
+  else if(a==='close')close();
+  else if(a==='logout'){USER=null;try{localStorage.removeItem('pn-user')}catch(_){}renderPlayer()}
+  else if(a==='book'){const c=+t.dataset.c,m=+t.dataset.m;if(USER)openBook(c,m);else loginSheet(()=>openBook(c,m))}
+  else if(a==='sendCode'){const n=$('#lN').value.trim(),p=$('#lP').value.replace(/\D/g,'');
+    if(n.length<3){$('#lE').textContent='Poné tu nombre y apellido.';return}
+    if(p.length<10){$('#lE').textContent='El celular tiene que tener 10 números, con el 11 adelante.';return}
+    SH.n=n.slice(0,40);SH.p=p.slice(-10);
+    $('#panel').innerHTML=`<button class="x" data-a="close" aria-label="Cerrar">×</button><h2>Te mandamos un código</h2><div class="note">Por WhatsApp al ${SH.p.slice(0,2)} ${SH.p.slice(2,6)}-${SH.p.slice(6)}. En esta demo el código es 1234.</div><div class="f"><label>Código de 4 números<input type="text" inputmode="numeric" maxlength="4" class="otp" id="lC" autocomplete="one-time-code"></label></div><div class="err" id="lE"></div><button class="btn w" data-a="checkCode">Confirmar</button>`;$('#lC').focus()}
+  else if(a==='checkCode'){if($('#lC').value.trim()!=='1234'){$('#lE').textContent='El código no coincide.';return}
+    USER={name:SH.n,phone:SH.p.slice(0,2)+' '+SH.p.slice(2,6)+'-'+SH.p.slice(6)};try{localStorage.setItem('pn-user',JSON.stringify(USER))}catch(_){}
+    const nx=SH.next;renderPlayer();nx()}
+  else if(a==='nq'){SH.n=+t.dataset.v;refreshBook()}
+  else if(a==='n-'||a==='n+'){SH.n=Math.min(SP[SH.k].pl+6,Math.max(2,SH.n+(a==='n+'?1:-1)));refreshBook()}
+  else if(a==='goPay'){
+    const B=SH;payStep(B.pay,`${B.split?'Tu parte':B.all?'Cancha completa':'Seña'} · ${SP[B.k].n} ${dayName(B.d)} ${fmt(B.m)} · ${SP[B.k].c[B.c]}`,()=>{
+      const kk=key(B.k,B.c,B.d,B.m);if(BK.has(kk)||BL[kk]){close();toast('Ese horario se ocupó recién. Elegí otro.');return}
+      const nb={id:uid++,k:B.k,c:B.c,d:B.d,m:B.m,name:USER.name,tel:USER.phone,total:B.t+(B.extra?5000:0),paid:B.pay,src:'app',how:'Mercado Pago',fixed:false,fixedReq:B.fixed,extra:B.extra,arr:false,rest:B.all&&!B.split&&!B.extra,ns:false,mine:true};
+      let n=0;if(B.split){n=Math.max(2,B.n);nb.paid=B.pay;nb.cut=Math.min(B.d*1440+B.m,Math.max(B.d*1440+B.m-CFG.payBy*60,nowMin+60));nb.sp={n,amt:B.pay,all:B.all,parts:Array.from({length:n},(_,i)=>({who:i?'':USER.name+' (organiza)',ok:!i}))}}
+      BK.set(kk,nb);if(WL[kk]&&WL[kk].me){WL[kk].me=false;WL[kk].n--}
+      if(B.fixed)REQ.push({id:uid++,name:USER.name,k:B.k,c:B.c,dow:dateOf(B.d).getDay(),m:B.m,st:'pend',b:nb});
+      log(`Nueva reserva por la web · ${SP[B.k].c[B.c]} · ${dayName(B.d)} ${fmt(B.m)} · ${n?'cada uno paga su parte ('+n+' × '+money(B.pay)+')':'seña '+money(B.sn)}`);
+      if(B.fixed)log(`${USER.name} pidió ${SP[B.k].c[B.c]} fijo los ${DL[dateOf(B.d).getDay()]} ${fmt(B.m)}`);
+      renderPlayer(kk);if(nb.sp)simPay(nb);
+      ticket(nb,n?`<div class="note">Mandá este link al grupo. Cada uno elige un lugar libre, pone su nombre y paga ${money(B.pay)}. En "Mis turnos" ves quién ya pagó.</div><div class="links" id="lk">${mlink(nb)}</div><div class="oa"><a class="btn y sm" href="https://wa.me/?text=${encodeURIComponent(invite(nb))}" target="_blank" rel="noopener">Mandar al grupo de WhatsApp</a><button class="btn alt sm" data-a="copy">Copiar link</button><button class="btn alt sm" data-a="match" data-id="${nb.id}">Ver cómo lo ve un amigo</button></div><span class="note">Link de ejemplo</span>`:'');
+    });
+  }
+  else if(a==='confirmPay'){const d=SH.done;$('#panel').innerHTML='<h2>Procesando el pago…</h2><div class="spin" aria-label="Procesando"></div>';setTimeout(d,900)}
+  else if(a==='copy'){const tx=$('#lk').innerText;try{navigator.clipboard.writeText(tx).then(()=>toast('Link copiado'),()=>toast('No se pudo copiar'))}catch(_){toast('No se pudo copiar')}}
+  else if(a==='match'&&b)matchSheet(b);
+  else if(a==='drop')dropSheet(SH.b,+t.dataset.i);
+  else if(a==='doDrop'){const B=SH.b,p=B.sp.parts[SH.i],who=p.who;p.left=who;p.ok=false;p.who='';p.me=false;if(B.sp.all)B.rest=false;
+    log(`${who} se bajó del partido de ${B.name} · ${SP[B.k].c[B.c]} ${dayName(B.d)} ${fmt(B.m)} · queda un lugar libre (se avisó al organizador y al grupo)`);render();matchSheet(B,`Listo, te bajaste. Avisamos a ${B.name.split(' ')[0]} y al grupo.`);setTimeout(()=>simPay(B),4000)}
+  else if(a==='simClose'&&b){b.closed=true;const f=b.sp.n-okN(b);log(`Cerró el pago online · partido de ${b.name} ${fmt(b.m)} · faltan ${f} (${money(f*b.sp.amt)}), se cobran en el predio`);render();toast('Cerró el pago online. Lo que falta se paga en el predio.')}
+  else if(a==='take'){const B=SH.b,i=+t.dataset.i;if(closed(B)){matchSheet(B);return}if(B.sp.parts[i].ok){toast('Ese lugar ya lo tomó otro');matchSheet(B);return}takeSheet(B,i)}
+  else if(a==='takePay'){const B=SH.b,i=SH.i,n=$('#tN').value.trim();if(n.length<3){$('#tE').textContent='Poné tu nombre y apellido.';return}
+    const who=n.slice(0,40);payStep(B.sp.amt,`Lugar ${i+1} · ${SP[B.k].n} ${dayName(B.d)} ${fmt(B.m)} · a nombre de ${who}`,()=>{
+      let j=i;if(B.sp.parts[j].ok)j=B.sp.parts.findIndex(p=>!p.ok);if(j<0){matchSheet(B,'Se llenó el partido antes de que pagaras. No se te cobró nada.');return}
+      fill(B,B.sp.parts[j],who);B.sp.parts[j].me=true;
+      log(`${who} tomó el lugar ${j+1} y pagó · ${money(B.sp.amt)} · ${okN(B)}/${B.sp.n} · ${SP[B.k].c[B.c]} ${fmt(B.m)}`);render();matchSheet(B,`¡Listo, ${who.split(' ')[0]}! Ya estás en el partido.`)})}
+  else if(a==='cover'&&b){const pend=b.sp.parts.filter(p=>!p.ok);payStep(pend.length*b.sp.amt,`Lo que falta de ${pend.length} jugadores · ${SP[b.k].c[b.c]} ${dayName(b.d)} ${fmt(b.m)}`,()=>{
+      pend.forEach(p=>{if(!p.ok)fill(b,p,'Cubierto por vos')});
+      log(`${USER.name} cubrió ${pend.length} partes que faltaban · ${SP[b.k].c[b.c]} ${fmt(b.m)}`);close();render();toast('Listo, ya está todo pago')})}
+  else if(a==='wait'){const kk=t.dataset.kk,w=WL[kk]||(WL[kk]={n:0,me:false});
+    if(w.me){w.me=false;w.n--;toast('Saliste de la lista de espera')}else{w.me=true;w.n++;toast('Si se libera, te avisamos por WhatsApp')}renderPlayer()}
+  else if(a==='blk')toast('Horario no disponible: '+t.dataset.why);
+  else if(a==='cancel'&&b)cancelSheet(b);
+  else if(a==='doCancel'){const c=SH.b,kk=key(c.k,c.c,c.d,c.m),ok=hrsTo(c.d,c.m)>=CFG.cancel,w=WL[kk];
+    BK.delete(kk);REQ.forEach(r=>{if(r.b===c)r.st='no'});log(`Cancelación · ${SP[c.k].c[c.c]} ${dayName(c.d)} ${fmt(c.m)} · ${ok?'se devolvió lo pagado':'seña retenida '+money(c.paid)}`);
+    if(w&&w.n){log(`Se avisó a ${w.n} en lista de espera que se liberó ${fmt(c.m)}`);delete WL[kk]}
+    close();render();toast(ok?'Turno cancelado. Se devuelve '+money(c.paid):'Turno cancelado. La seña queda para el predio')}
+  else if(a==='cobrar'&&b){log(`Cobrado en el predio · ${nm(b)} · ${money(b.total-b.paid)}`);b.rest=true;b.arr=true;close();renderAdmin()}
+  else if(a==='noshow'&&b){b.ns=true;log(`${nm(b)} no vino a las ${fmt(b.m)} · ${b.paid?'la seña de '+money(b.paid)+' queda para el predio':'no había dejado seña'}`);close();renderAdmin()}
+  else if(a==='det'&&b)detSheet(b);
+  else if(a==='admCancel'&&b){BK.delete(key(b.k,b.c,b.d,b.m));log(`El predio canceló el turno de ${nm(b)} · ${SP[b.k].c[b.c]} ${fmt(b.m)}${b.paid?' · se devuelve '+money(b.paid):''}`);close();renderAdmin();toast('Turno cancelado. Le avisamos por WhatsApp.')}
+  else if(a==='manual')manualSheet(+t.dataset.c,+t.dataset.m);
+  else if(a==='saveManual'){const n=$('#mN').value.trim();if(n.length<2){$('#mE').textContent='Poné el nombre de quien reserva.';return}
+    const M=SH,tt=price(M.k,M.m),h=+$('#mH').value,kk=key(M.k,M.c,M.d,M.m);
+    BK.set(kk,{id:uid++,k:M.k,c:M.c,d:M.d,m:M.m,name:n.slice(0,40),tel:$('#mP').value.trim()||'sin celular',total:tt,paid:h===3?tt:h?sena(tt):0,src:'tel',how:['Sin seña','Seña en efectivo','Seña por transferencia','Pagó todo'][h],fixed:false,arr:false,rest:h===3,ns:false,mine:false});
+    log(`Reserva por teléfono cargada · ${SP[M.k].c[M.c]} · ${dayName(M.d)} ${fmt(M.m)} · ${n}`);close();renderAdmin(kk);toast('Reserva guardada. Ya no aparece libre en la web.')}
+  else if(a==='block'){const M=SH,kk=key(M.k,M.c,M.d,M.m);BL[kk]=t.dataset.why;log(`Horario bloqueado (${t.dataset.why}) · ${SP[M.k].c[M.c]} ${dayName(M.d)} ${fmt(M.m)}`);close();renderAdmin()}
+  else if(a==='unblk'){delete BL[t.dataset.kk];log('Horario liberado para reservar');renderAdmin()}
+  else if(a==='rqOk'||a==='rqNo'){const r=REQ.find(x=>x.id===id);r.st=a==='rqOk'?'ok':'no';if(r.b){r.b.fixed=a==='rqOk';if(a==='rqNo')r.b.fixedReq=false}
+    log(`${a==='rqOk'?'Aprobado':'Rechazado'} turno fijo de ${r.name} · ${SP[r.k].c[r.c]} ${DL[r.dow]} ${fmt(r.m)}`);renderAdmin();toast(a==='rqOk'?'Aprobado. Le avisamos por WhatsApp.':'Rechazado. Le avisamos por WhatsApp.')}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!SH)return;
+  if(t.name==='pwhat'){SH.all=t.value==='total';refreshBook()}
+  if(t.name==='pwho'){SH.split=t.value==='split';['#bCnt','#bSAn'].forEach(x=>$(x).hidden=!SH.split);refreshBook()}
+  if(t.id==='bX'){SH.extra=t.checked;refreshBook()}
+  if(t.id==='bF')SH.fixed=t.checked;
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='iS'){CFG.sena=+t.value;$('#oS').textContent=CFG.sena+'%'}
+  else if(t.id==='iC')CFG.cancel=+t.value;
+  else if(t.id==='iN')CFG.night=+t.value;
+  else if(t.id==='iH')CFG.hold=+t.value;
+  else if(t.id==='iP')CFG.payBy=+t.value;
+  else if(t.dataset.pk)SP[t.dataset.pk].p[+t.dataset.pi]=Math.max(0,+t.value||0);
+  else return;
+  renderAdmin();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)close()});
+setView('pl');
+}
+</script>
+</body>
+</html>
